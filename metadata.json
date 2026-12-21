@@ -1,0 +1,6 @@
+{
+  "name": "DrCode",
+  "description": "AI-powered open-source repository intelligence, code repair, and GitHub contribution platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

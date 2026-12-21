@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and scan defaults.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "defaultBranch": { "type": "string", "maxLength": 100 },
+        "maxFilesPerScan": { "type": "number" },
+        "enableOsvScan": { "type": "boolean" },
+        "enableDocCheck": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "Repository": {
+      "title": "Repository",
+      "description": "An imported GitHub repository snapshot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "owner": { "type": "string", "maxLength": 100 },
+        "name": { "type": "string", "maxLength": 120 },
+        "fullName": { "type": "string", "maxLength": 240 },
+        "htmlUrl": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 600 },
+        "defaultBranch": { "type": "string", "maxLength": 120 },
+        "commitSha": { "type": "string", "maxLength": 64 },
+        "primaryLanguage": { "type": "string", "maxLength": 80 },
+        "languages": { "type": "array" },
+        "stars": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "fileCount": { "type": "number" },
+        "lastScanAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "owner", "name", "fullName", "htmlUrl", "defaultBranch", "commitSha", "visibility", "fileCount", "createdAt", "updatedAt"]
+    },
+    "Scan": {
+      "title": "Scan",
+      "description": "A repository analysis scan execution record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "repoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "repoFullName": { "type": "string", "maxLength": 240 },
+        "branch": { "type": "string", "maxLength": 120 },
+        "commitSha": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["running", "completed", "failed", "cancelled"] },
+        "filesAnalyzed": { "type": "number" },
+        "totalFiles": { "type": "number" },
+        "findingsCount": { "type": "number" },
+        "dependenciesChecked": { "type": "number" },
+        "detectedTech": { "type": "array" },
+        "unsupportedComponents": { "type": "array" },
+        "scannerSummary": { "type": "string", "maxLength": 1200 },
+        "logs": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "repoId", "repoFullName", "branch", "commitSha", "status", "filesAnalyzed", "totalFiles", "findingsCount", "createdAt", "updatedAt"]
+    },
+    "Finding": {
+      "title": "Finding",
+      "description": "An evidence-based finding discovered during a repository scan.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "repoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "repoFullName": { "type": "string", "maxLength": 240 },
+        "scanId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "commitSha": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["security", "bug", "dependency", "frontend", "backend", "api", "database", "performance", "documentation", "testing", "config"] },
+        "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "informational"] },
+        "confidence": { "type": "number" },
+        "status": { "type": "string", "enum": ["detected", "needs_verification", "verified", "false_positive", "duplicate", "fix_generated", "approved", "rejected", "submitted", "resolved"] },
+        "filePath": { "type": "string", "maxLength": 400 },
+        "lineStart": { "type": "number" },
+        "lineEnd": { "type": "number" },
+        "description": { "type": "string", "maxLength": 2000 },
+        "codeSnippet": { "type": "string", "maxLength": 3000 },
+        "rootCause": { "type": "string", "maxLength": 3000 },
+        "evidence": { "type": "string", "maxLength": 2000 },
+        "reproductionSteps": { "type": "string", "maxLength": 2000 },
+        "potentialImpact": { "type": "string", "maxLength": 1500 },
+        "suggestedFix": { "type": "string", "maxLength": 3000 },
+        "scanner": { "type": "string", "maxLength": 80 },
+        "ruleId": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "repoId", "repoFullName", "scanId", "commitSha", "title", "category", "severity", "confidence", "status", "filePath", "lineStart", "lineEnd", "description", "scanner", "createdAt", "updatedAt"]
+    },
+    "Repair": {
+      "title": "Repair",
+      "description": "An AI-generated patch and independent review record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "repoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "repoFullName": { "type": "string", "maxLength": 240 },
+        "findingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "findingTitle": { "type": "string", "maxLength": 200 },
+        "filePath": { "type": "string", "maxLength": 400 },
+        "baseCommitSha": { "type": "string", "maxLength": 64 },
+        "originalContent": { "type": "string", "maxLength": 60000 },
+        "proposedContent": { "type": "string", "maxLength": 60000 },
+        "unifiedDiff": { "type": "string", "maxLength": 40000 },
+        "additions": { "type": "number" },
+        "deletions": { "type": "number" },
+        "explanation": { "type": "string", "maxLength": 4000 },
+        "riskAssessment": { "type": "string", "maxLength": 2000 },
+        "reviewerVerdict": { "type": "string", "enum": ["approved", "caution", "reject", "pending"] },
+        "reviewerNotes": { "type": "string", "maxLength": 3000 },
+        "modelUsed": { "type": "string", "maxLength": 80 },
+        "payloadHash": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["draft", "approved", "rejected", "submitted"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "repoId", "repoFullName", "findingId", "findingTitle", "filePath", "baseCommitSha", "unifiedDiff", "additions", "deletions", "explanation", "reviewerVerdict", "modelUsed", "payloadHash", "status", "createdAt", "updatedAt"]
+    },
+    "Contribution": {
+      "title": "Contribution",
+      "description": "A prepared, approved, or submitted GitHub issue or pull request.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "repoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "repoFullName": { "type": "string", "maxLength": 240 },
+        "findingId": { "type": "string", "maxLength": 128 },
+        "repairId": { "type": "string", "maxLength": 128 },
+        "contributionType": { "type": "string", "enum": ["issue", "pull_request"] },
+        "title": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 15000 },
+        "targetBranch": { "type": "string", "maxLength": 120 },
+        "branchName": { "type": "string", "maxLength": 160 },
+        "baseCommitSha": { "type": "string", "maxLength": 64 },
+        "commitSha": { "type": "string", "maxLength": 64 },
+        "payloadHash": { "type": "string", "maxLength": 128 },
+        "githubNumber": { "type": "number" },
+        "githubUrl": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["prepared", "approved", "submitted", "rejected", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "repoId", "repoFullName", "contributionType", "title", "body", "targetBranch", "baseCommitSha", "payloadHash", "status", "createdAt", "updatedAt"]
+    },
+    "AiUsageRecord": {
+      "title": "AiUsageRecord",
+      "description": "Logged Gemini AI execution metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "taskType": { "type": "string", "maxLength": 80 },
+        "model": { "type": "string", "maxLength": 80 },
+        "repoFullName": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["completed", "failed"] },
+        "latencyMs": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "taskType", "model", "status", "latencyMs", "createdAt"]
+    },
+    "ActivityEvent": {
+      "title": "ActivityEvent",
+      "description": "Timestamped user audit activity log.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 80 },
+        "resourceType": { "type": "string", "maxLength": 80 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "action", "resourceType", "summary", "createdAt"]
+    },
+    "ModelPreference": {
+      "title": "ModelPreference",
+      "description": "Per-user AI task routing preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reasoningModel": { "type": "string", "maxLength": 80 },
+        "codingModel": { "type": "string", "maxLength": 80 },
+        "securityModel": { "type": "string", "maxLength": 80 },
+        "reviewModel": { "type": "string", "maxLength": 80 },
+        "documentationModel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "reasoningModel", "codingModel", "securityModel", "reviewModel", "documentationModel", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and scan defaults."
+    },
+    "/repositories/{repoId}": {
+      "schema": { "$ref": "#/entities/Repository" },
+      "description": "Imported GitHub repositories owned by the user."
+    },
+    "/scans/{scanId}": {
+      "schema": { "$ref": "#/entities/Scan" },
+      "description": "Repository scan execution records."
+    },
+    "/findings/{findingId}": {
+      "schema": { "$ref": "#/entities/Finding" },
+      "description": "Evidence-based findings detected in repositories."
+    },
+    "/repairs/{repairId}": {
+      "schema": { "$ref": "#/entities/Repair" },
+      "description": "AI-generated code patches and independent reviews."
+    },
+    "/contributions/{contributionId}": {
+      "schema": { "$ref": "#/entities/Contribution" },
+      "description": "Prepared, approved, and submitted GitHub issues and PRs."
+    },
+    "/aiUsage/{usageId}": {
+      "schema": { "$ref": "#/entities/AiUsageRecord" },
+      "description": "Gemini AI execution logs and latency metrics."
+    },
+    "/activity/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityEvent" },
+      "description": "User workspace audit log."
+    },
+    "/modelPreferences/{userId}": {
+      "schema": { "$ref": "#/entities/ModelPreference" },
+      "description": "User task-to-model routing preferences."
+    }
+  }
+}

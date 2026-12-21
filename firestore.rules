@@ -1,0 +1,396 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && ownerId == request.auth.uid;
+    }
+
+    function optString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function optNumber(data, key) {
+      return !(key in data) || (data[key] is number);
+    }
+
+    function optBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function optStringArray(data, key, maxSize, maxItemLen) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxSize &&
+        (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() <= maxItemLen))
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'displayName', 'photoURL', 'defaultBranch', 'maxFilesPerScan', 'enableOsvScan', 'enableDocCheck', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.email is string && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        optString(data, 'photoURL', 500) &&
+        optString(data, 'defaultBranch', 100) &&
+        optNumber(data, 'maxFilesPerScan') &&
+        optBool(data, 'enableOsvScan') &&
+        optBool(data, 'enableDocCheck') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRepository(data) {
+      return data.keys().hasAll(['ownerId', 'owner', 'name', 'fullName', 'htmlUrl', 'defaultBranch', 'commitSha', 'visibility', 'fileCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'owner', 'name', 'fullName', 'htmlUrl', 'description', 'defaultBranch', 'commitSha', 'primaryLanguage', 'languages', 'stars', 'visibility', 'fileCount', 'lastScanAt', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.owner is string && data.owner.size() >= 1 && data.owner.size() <= 100 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 240 &&
+        data.htmlUrl is string && data.htmlUrl.size() <= 300 && data.htmlUrl.matches('^https://github\\.com/.*') &&
+        optString(data, 'description', 600) &&
+        data.defaultBranch is string && data.defaultBranch.size() <= 120 &&
+        data.commitSha is string && data.commitSha.size() <= 64 &&
+        optString(data, 'primaryLanguage', 80) &&
+        optStringArray(data, 'languages', 16, 60) &&
+        optNumber(data, 'stars') &&
+        data.visibility in ['public', 'private'] &&
+        data.fileCount is number && data.fileCount >= 0 &&
+        optString(data, 'lastScanAt', 60) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScan(data) {
+      return data.keys().hasAll(['ownerId', 'repoId', 'repoFullName', 'branch', 'commitSha', 'status', 'filesAnalyzed', 'totalFiles', 'findingsCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'repoId', 'repoFullName', 'branch', 'commitSha', 'status', 'filesAnalyzed', 'totalFiles', 'findingsCount', 'dependenciesChecked', 'detectedTech', 'unsupportedComponents', 'scannerSummary', 'logs', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.repoId) &&
+        data.repoFullName is string && data.repoFullName.size() <= 240 &&
+        data.branch is string && data.branch.size() <= 120 &&
+        data.commitSha is string && data.commitSha.size() <= 64 &&
+        data.status in ['running', 'completed', 'failed', 'cancelled'] &&
+        data.filesAnalyzed is number && data.filesAnalyzed >= 0 &&
+        data.totalFiles is number && data.totalFiles >= 0 &&
+        data.findingsCount is number && data.findingsCount >= 0 &&
+        optNumber(data, 'dependenciesChecked') &&
+        optStringArray(data, 'detectedTech', 24, 80) &&
+        optStringArray(data, 'unsupportedComponents', 24, 160) &&
+        optString(data, 'scannerSummary', 1200) &&
+        optStringArray(data, 'logs', 50, 300) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFinding(data) {
+      return data.keys().hasAll(['ownerId', 'repoId', 'repoFullName', 'scanId', 'commitSha', 'title', 'category', 'severity', 'confidence', 'status', 'filePath', 'lineStart', 'lineEnd', 'description', 'scanner', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'repoId', 'repoFullName', 'scanId', 'commitSha', 'title', 'category', 'severity', 'confidence', 'status', 'filePath', 'lineStart', 'lineEnd', 'description', 'codeSnippet', 'rootCause', 'evidence', 'reproductionSteps', 'potentialImpact', 'suggestedFix', 'scanner', 'ruleId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.repoId) &&
+        data.repoFullName is string && data.repoFullName.size() <= 240 &&
+        isValidId(data.scanId) &&
+        data.commitSha is string && data.commitSha.size() <= 64 &&
+        data.title is string && data.title.size() <= 200 &&
+        data.category in ['security', 'bug', 'dependency', 'frontend', 'backend', 'api', 'database', 'performance', 'documentation', 'testing', 'config'] &&
+        data.severity in ['critical', 'high', 'medium', 'low', 'informational'] &&
+        data.confidence is number && data.confidence >= 0 && data.confidence <= 1 &&
+        data.status in ['detected', 'needs_verification', 'verified', 'false_positive', 'duplicate', 'fix_generated', 'approved', 'rejected', 'submitted', 'resolved'] &&
+        data.filePath is string && data.filePath.size() <= 400 &&
+        data.lineStart is number && data.lineStart >= 0 &&
+        data.lineEnd is number && data.lineEnd >= 0 &&
+        data.description is string && data.description.size() <= 2000 &&
+        optString(data, 'codeSnippet', 3000) &&
+        optString(data, 'rootCause', 3000) &&
+        optString(data, 'evidence', 2000) &&
+        optString(data, 'reproductionSteps', 2000) &&
+        optString(data, 'potentialImpact', 1500) &&
+        optString(data, 'suggestedFix', 3000) &&
+        data.scanner is string && data.scanner.size() <= 80 &&
+        optString(data, 'ruleId', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRepair(data) {
+      return data.keys().hasAll(['ownerId', 'repoId', 'repoFullName', 'findingId', 'findingTitle', 'filePath', 'baseCommitSha', 'unifiedDiff', 'additions', 'deletions', 'explanation', 'reviewerVerdict', 'modelUsed', 'payloadHash', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'repoId', 'repoFullName', 'findingId', 'findingTitle', 'filePath', 'baseCommitSha', 'originalContent', 'proposedContent', 'unifiedDiff', 'additions', 'deletions', 'explanation', 'riskAssessment', 'reviewerVerdict', 'reviewerNotes', 'modelUsed', 'payloadHash', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.repoId) &&
+        data.repoFullName is string && data.repoFullName.size() <= 240 &&
+        isValidId(data.findingId) &&
+        data.findingTitle is string && data.findingTitle.size() <= 200 &&
+        data.filePath is string && data.filePath.size() <= 400 &&
+        data.baseCommitSha is string && data.baseCommitSha.size() <= 64 &&
+        optString(data, 'originalContent', 60000) &&
+        optString(data, 'proposedContent', 60000) &&
+        data.unifiedDiff is string && data.unifiedDiff.size() <= 40000 &&
+        data.additions is number && data.additions >= 0 &&
+        data.deletions is number && data.deletions >= 0 &&
+        data.explanation is string && data.explanation.size() <= 4000 &&
+        optString(data, 'riskAssessment', 2000) &&
+        data.reviewerVerdict in ['approved', 'caution', 'reject', 'pending'] &&
+        optString(data, 'reviewerNotes', 3000) &&
+        data.modelUsed is string && data.modelUsed.size() <= 80 &&
+        data.payloadHash is string && data.payloadHash.size() <= 128 &&
+        data.status in ['draft', 'approved', 'rejected', 'submitted'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContribution(data) {
+      return data.keys().hasAll(['ownerId', 'repoId', 'repoFullName', 'contributionType', 'title', 'body', 'targetBranch', 'baseCommitSha', 'payloadHash', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'repoId', 'repoFullName', 'findingId', 'repairId', 'contributionType', 'title', 'body', 'targetBranch', 'branchName', 'baseCommitSha', 'commitSha', 'payloadHash', 'githubNumber', 'githubUrl', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.repoId) &&
+        data.repoFullName is string && data.repoFullName.size() <= 240 &&
+        optString(data, 'findingId', 128) &&
+        optString(data, 'repairId', 128) &&
+        data.contributionType in ['issue', 'pull_request'] &&
+        data.title is string && data.title.size() <= 240 &&
+        data.body is string && data.body.size() <= 15000 &&
+        data.targetBranch is string && data.targetBranch.size() <= 120 &&
+        optString(data, 'branchName', 160) &&
+        data.baseCommitSha is string && data.baseCommitSha.size() <= 64 &&
+        optString(data, 'commitSha', 64) &&
+        data.payloadHash is string && data.payloadHash.size() <= 128 &&
+        optNumber(data, 'githubNumber') &&
+        optString(data, 'githubUrl', 400) &&
+        data.status in ['prepared', 'approved', 'submitted', 'rejected', 'failed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAiUsage(data) {
+      return data.keys().hasAll(['ownerId', 'taskType', 'model', 'status', 'latencyMs', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'taskType', 'model', 'repoFullName', 'status', 'latencyMs', 'summary', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.taskType is string && data.taskType.size() <= 80 &&
+        data.model is string && data.model.size() <= 80 &&
+        optString(data, 'repoFullName', 240) &&
+        data.status in ['completed', 'failed'] &&
+        data.latencyMs is number && data.latencyMs >= 0 &&
+        optString(data, 'summary', 400) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['ownerId', 'action', 'resourceType', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'action', 'resourceType', 'resourceId', 'summary', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.action is string && data.action.size() <= 80 &&
+        data.resourceType is string && data.resourceType.size() <= 80 &&
+        optString(data, 'resourceId', 128) &&
+        data.summary is string && data.summary.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidModelPreference(data) {
+      return data.keys().hasAll(['ownerId', 'reasoningModel', 'codingModel', 'securityModel', 'reviewModel', 'documentationModel', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'reasoningModel', 'codingModel', 'securityModel', 'reviewModel', 'documentationModel', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.reasoningModel is string && data.reasoningModel.size() <= 80 &&
+        data.codingModel is string && data.codingModel.size() <= 80 &&
+        data.securityModel is string && data.securityModel.size() <= 80 &&
+        data.reviewModel is string && data.reviewModel.size() <= 80 &&
+        data.documentationModel is string && data.documentationModel.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Users (PII strictly owner-only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && userId == request.auth.uid &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'defaultBranch', 'maxFilesPerScan', 'enableOsvScan', 'enableDocCheck', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    // Repositories
+    match /repositories/{repoId} {
+      allow get: if isValidId(repoId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(repoId) &&
+        isValidRepository(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(repoId) && isOwner(existing().ownerId) &&
+        isValidRepository(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['description', 'defaultBranch', 'commitSha', 'primaryLanguage', 'languages', 'stars', 'fileCount', 'lastScanAt', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(repoId) && isOwner(existing().ownerId);
+    }
+
+    // Scans
+    match /scans/{scanId} {
+      allow get: if isValidId(scanId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(scanId) &&
+        isValidScan(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/repositories/$(incoming().repoId)) &&
+        get(/databases/$(database)/documents/repositories/$(incoming().repoId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified() && isValidId(scanId) && isOwner(existing().ownerId) &&
+        isValidScan(incoming()) &&
+        existing().status != 'cancelled' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().repoId == existing().repoId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'filesAnalyzed', 'totalFiles', 'findingsCount', 'dependenciesChecked', 'detectedTech', 'unsupportedComponents', 'scannerSummary', 'logs', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(scanId) && isOwner(existing().ownerId);
+    }
+
+    // Findings
+    match /findings/{findingId} {
+      allow get: if isValidId(findingId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(findingId) &&
+        isValidFinding(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/repositories/$(incoming().repoId)) &&
+        get(/databases/$(database)/documents/repositories/$(incoming().repoId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified() && isValidId(findingId) && isOwner(existing().ownerId) &&
+        isValidFinding(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().repoId == existing().repoId &&
+        incoming().scanId == existing().scanId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'confidence', 'rootCause', 'evidence', 'reproductionSteps', 'potentialImpact', 'suggestedFix', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(findingId) && isOwner(existing().ownerId);
+    }
+
+    // Repairs
+    match /repairs/{repairId} {
+      allow get: if isValidId(repairId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(repairId) &&
+        isValidRepair(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/findings/$(incoming().findingId)) &&
+        get(/databases/$(database)/documents/findings/$(incoming().findingId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified() && isValidId(repairId) && isOwner(existing().ownerId) &&
+        isValidRepair(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().repoId == existing().repoId &&
+        incoming().findingId == existing().findingId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && existing().status != 'submitted') ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['proposedContent', 'unifiedDiff', 'additions', 'deletions', 'explanation', 'riskAssessment', 'reviewerVerdict', 'reviewerNotes', 'modelUsed', 'payloadHash', 'status', 'updatedAt']) && existing().status != 'submitted')
+        );
+      allow delete: if isVerified() && isValidId(repairId) && isOwner(existing().ownerId);
+    }
+
+    // Contributions
+    match /contributions/{contributionId} {
+      allow get: if isValidId(contributionId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(contributionId) &&
+        isValidContribution(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/repositories/$(incoming().repoId)) &&
+        get(/databases/$(database)/documents/repositories/$(incoming().repoId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified() && isValidId(contributionId) && isOwner(existing().ownerId) &&
+        isValidContribution(incoming()) &&
+        existing().status != 'submitted' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().repoId == existing().repoId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'branchName', 'commitSha', 'payloadHash', 'githubNumber', 'githubUrl', 'status', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(contributionId) && isOwner(existing().ownerId);
+    }
+
+    // AI Usage Records (append-only from client after server execution)
+    match /aiUsage/{usageId} {
+      allow get: if isValidId(usageId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(usageId) &&
+        isValidAiUsage(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(usageId) && isOwner(existing().ownerId);
+    }
+
+    // Activity Events (append-only)
+    match /activity/{activityId} {
+      allow get: if isValidId(activityId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(activityId) &&
+        isValidActivity(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(activityId) && isOwner(existing().ownerId);
+    }
+
+    // Model Preferences
+    match /modelPreferences/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && userId == request.auth.uid &&
+        isValidModelPreference(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId) &&
+        isValidModelPreference(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['reasoningModel', 'codingModel', 'securityModel', 'reviewModel', 'documentationModel', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+  }
+}

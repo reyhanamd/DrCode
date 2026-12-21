@@ -1,0 +1,2659 @@
+# DrCode — Complete Master Development Prompt
+## AI-Powered Open-Source Repository Intelligence, Code Repair & Contribution Platform
+
+---
+
+# 1. YOUR ROLE AND MISSION
+
+Act as a principal software architect, senior full-stack engineer, AI/ML engineer, cybersecurity engineer, DevOps engineer, database architect, product designer and QA automation engineer.
+
+Your responsibility is to design, implement and deliver a complete, production-oriented web application named **DrCode**.
+
+Do not treat this project as a simple AI chatbot, code editor, static dashboard or ordinary code review tool.
+
+DrCode is an AI-powered software engineering and open-source contribution platform that can understand an entire GitHub repository, identify potential problems, investigate their root causes, generate code fixes, execute tests, run the actual application, show browser previews and help users submit approved contributions through GitHub.
+
+The application must be functional end-to-end.
+
+Every important button, action, workflow, navigation item, API integration and user interaction must work.
+
+Do not create fake functionality, hardcoded scan results, imaginary model responses, simulated GitHub submissions or placeholder analytics presented as real information.
+
+If an integration is unavailable, clearly show its connection status and provide a meaningful setup workflow.
+
+Build a modular, scalable architecture that can grow into a large software engineering platform.
+
+# 2. PRODUCT IDENTITY
+
+Product name: DrCode
+
+Product category:
+AI-powered repository intelligence and open-source contribution automation.
+
+Product tagline:
+
+"Find the problems. Understand the code. Fix with intelligence. Contribute with confidence."
+
+Core product philosophy:
+
+- Understand before modifying.
+- Find evidence before reporting.
+- Investigate before fixing.
+- Test before approving.
+- Preview before contributing.
+- Human approval before GitHub write actions.
+- Quality over the number of contributions.
+
+The platform should feel like a professional developer engineering workspace.
+
+# 3. PRIMARY PRODUCT OBJECTIVE
+
+A user should be able to:
+
+1. Create an account.
+2. Connect a GitHub account.
+3. Enter any accessible GitHub repository URL.
+4. Import and inspect the repository.
+5. Analyze the entire project.
+6. Identify potential issues across all supported layers.
+7. View a detailed, searchable list of findings.
+8. Open individual findings and understand their evidence.
+9. Ask AI to investigate a finding.
+10. Generate a suggested code repair.
+11. Inspect the exact source-code changes.
+12. Apply the repair inside an isolated workspace.
+13. Run the project and its tests.
+14. Open a real browser preview.
+15. Compare before-and-after behaviour.
+16. Review the final patch.
+17. Approve or reject the proposed changes.
+18. Create an issue or submit an approved pull request through GitHub.
+19. Track the contribution and its review status.
+
+The user must remain in control of all GitHub write operations.
+
+# 4. CORE OPERATING PRINCIPLES
+
+Implement the following mandatory rules.
+
+## 4.1 Entire repository understanding
+
+DrCode must inspect the whole accessible repository, not only its frontend or main source folder.
+
+Support, where technically possible:
+
+- Frontend applications.
+- Backend applications.
+- REST APIs.
+- GraphQL APIs.
+- Database schemas.
+- Database migrations.
+- Authentication systems.
+- Authorization systems.
+- Business logic.
+- Configuration files.
+- Dependency manifests.
+- Lockfiles.
+- Tests.
+- Documentation.
+- Build systems.
+- Docker configurations.
+- CI/CD workflows.
+- Infrastructure configurations.
+- Mobile applications.
+- AI/ML components.
+- Monorepositories.
+- Multiple independently deployable services.
+
+Clearly identify unsupported or uninspected components.
+
+Do not claim that a repository has been fully analyzed when files, services or execution environments were unavailable.
+
+## 4.2 Evidence-based findings
+
+Every finding must contain:
+
+- A descriptive title.
+- Category.
+- Severity.
+- Confidence estimate.
+- Verification status.
+- File path.
+- Line range, when available.
+- Explanation.
+- Evidence.
+- Reproduction instructions, when possible.
+- Root-cause analysis.
+- Potential impact.
+- Recommended resolution.
+- Related tests.
+- Related findings.
+- Source scanner or agent.
+- Analysis commit SHA.
+
+AI-generated suggestions must never be represented as verified defects without supporting evidence.
+
+## 4.3 Semi-automatic operation
+
+AI should perform the analysis, investigation, code generation and testing automatically.
+
+However, explicit human approval is mandatory before:
+
+- Creating a public GitHub issue.
+- Pushing commits.
+- Creating a pull request.
+- Modifying an existing pull request.
+- Writing to an upstream repository.
+- Triggering any other GitHub write action.
+
+No automatic merge.
+
+No automatic publication of security vulnerabilities.
+
+# 5. COMPLETE TECHNOLOGY STACK
+
+Use the following default stack unless a specific technical requirement justifies an alternative.
+
+## Frontend
+
+- Next.js.
+- React.
+- TypeScript.
+- Tailwind CSS.
+- shadcn/ui.
+- Lucide icons.
+- React Query or TanStack Query.
+- React Hook Form.
+- Zod validation.
+- Monaco Editor for source-code inspection.
+- A suitable diff viewer for patch comparison.
+- WebSocket or Server-Sent Events for live job progress.
+
+## Backend
+
+- Python.
+- FastAPI.
+- Pydantic.
+- SQLAlchemy.
+- Alembic.
+- REST API.
+- WebSocket or SSE for live updates.
+
+## Database and infrastructure
+
+- PostgreSQL.
+- pgvector.
+- Redis.
+- Celery for background jobs.
+- Object storage for logs, reports and artifacts.
+- Docker for isolated execution.
+- Git CLI for repository operations.
+- Playwright for browser automation.
+
+## Analysis and testing
+
+- Tree-sitter.
+- Semgrep.
+- CodeQL where configured and available.
+- OSV-Scanner.
+- Gitleaks.
+- Lighthouse.
+- Pytest.
+- Project-native testing frameworks.
+- ESLint.
+- TypeScript compiler.
+- Ruff and other ecosystem-specific linters.
+
+## Deployment
+
+- Docker.
+- Docker Compose for local development.
+- A production container platform.
+- Managed PostgreSQL.
+- Managed Redis.
+- Object storage.
+- Centralized logs and monitoring.
+
+Use supported, stable package versions and pin dependencies. Avoid deprecated libraries.
+
+# 6. COMPLETE APPLICATION STRUCTURE
+
+Organize the project into clearly separated frontend, backend, infrastructure, testing and documentation directories.
+
+Suggested structure:
+
+```text
+drcode/
+│
+├── frontend/
+│   ├── app/
+│   │   ├── (auth)/
+│   │   │   ├── login/
+│   │   │   ├── register/
+│   │   │   └── callback/
+│   │   │
+│   │   ├── dashboard/
+│   │   ├── repositories/
+│   │   ├── repositories/[id]/
+│   │   ├── scans/
+│   │   ├── findings/
+│   │   ├── findings/[id]/
+│   │   ├── repairs/
+│   │   ├── workspace/
+│   │   ├── browser-preview/
+│   │   ├── contributions/
+│   │   ├── pull-requests/
+│   │   ├── activity/
+│   │   ├── ai-models/
+│   │   ├── integrations/
+│   │   ├── settings/
+│   │   └── documentation/
+│   │
+│   ├── components/
+│   │   ├── navigation/
+│   │   ├── dashboard/
+│   │   ├── repository/
+│   │   ├── findings/
+│   │   ├── editor/
+│   │   ├── diff/
+│   │   ├── preview/
+│   │   ├── models/
+│   │   └── common/
+│   │
+│   ├── hooks/
+│   ├── lib/
+│   ├── services/
+│   ├── types/
+│   ├── styles/
+│   └── tests/
+│
+├── backend/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── config/
+│   │   ├── api/
+│   │   ├── auth/
+│   │   ├── database/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── repositories/
+│   │   ├── github/
+│   │   ├── ingestion/
+│   │   ├── analyzers/
+│   │   ├── findings/
+│   │   ├── ai/
+│   │   │   ├── router/
+│   │   │   ├── providers/
+│   │   │   ├── agents/
+│   │   │   ├── prompts/
+│   │   │   └── evaluations/
+│   │   ├── repairs/
+│   │   ├── testing/
+│   │   ├── execution/
+│   │   ├── browser/
+│   │   ├── contributions/
+│   │   ├── notifications/
+│   │   ├── storage/
+│   │   ├── jobs/
+│   │   └── monitoring/
+│   │
+│   ├── migrations/
+│   └── tests/
+│
+├── workers/
+│   ├── scan_worker/
+│   ├── ai_worker/
+│   ├── test_worker/
+│   └── browser_worker/
+│
+├── infrastructure/
+│   ├── docker/
+│   ├── compose/
+│   ├── deployment/
+│   ├── sandbox/
+│   └── monitoring/
+│
+├── scripts/
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE.md
+│   ├── API.md
+│   ├── SECURITY.md
+│   ├── DEPLOYMENT.md
+│   └── DEVELOPMENT.md
+│
+├── .env.example
+├── docker-compose.yml
+├── README.md
+└── LICENSE
+```
+
+Adjust this structure where necessary, but preserve clear separation of responsibilities.
+
+# 7. FRONTEND DESIGN SYSTEM
+
+Create a clean, modern, professional and lightweight developer interface.
+
+## Design direction
+
+The interface must be:
+
+- Light by default.
+- Minimal.
+- Professional.
+- Elegant.
+- Responsive.
+- Information-rich without feeling crowded.
+- Easy to understand for beginner and experienced developers.
+
+Avoid excessive cards, boxes, borders, shadows and unnecessary visual containers.
+
+Use whitespace, typography, subtle separators and clear hierarchy.
+
+Do not make the application look like a generic admin dashboard.
+
+Use cards only when they genuinely improve grouping or interaction.
+
+Use compact tables, side panels, tabs, expandable sections and inline status indicators.
+
+Use consistent spacing, typography, iconography and interactive states.
+
+Provide dark mode as an optional later enhancement without compromising the primary light theme.
+
+## Main application layout
+
+Build:
+
+- Collapsible left sidebar.
+- Main workspace.
+- Context-aware top navigation.
+- Global repository selector.
+- Search.
+- Notifications.
+- User profile menu.
+- Command/search shortcut.
+- Breadcrumb navigation.
+
+The sidebar should include:
+
+1. Overview.
+2. Repositories.
+3. Repository Scanner.
+4. Findings.
+5. AI Repairs.
+6. Code Workspace.
+7. Browser Preview.
+8. Contributions.
+9. Pull Requests.
+10. Activity.
+11. AI Models.
+12. Integrations.
+13. Settings.
+
+Use active navigation states and useful tooltips.
+
+# 8. EVERY REQUIRED PAGE
+
+## 8.1 Landing page
+
+Create a professional public landing page explaining DrCode.
+
+Sections:
+
+- Hero.
+- Product explanation.
+- How it works.
+- Repository analysis capabilities.
+- AI repair capabilities.
+- Browser preview.
+- GitHub contribution workflow.
+- Security and privacy.
+- Feature overview.
+- Call to action.
+- Footer.
+
+Primary call to action: "Analyze a Repository".
+
+Secondary action: "Explore How It Works".
+
+Do not claim unsupported accuracy or performance statistics.
+
+## 8.2 Authentication
+
+Implement:
+
+- Registration.
+- Login.
+- Logout.
+- Session management.
+- Password reset.
+- Email verification where supported.
+- GitHub OAuth.
+- Secure account linking.
+
+## 8.3 Dashboard
+
+Display actual account and project information:
+
+- Total repositories connected.
+- Completed scans.
+- Running scans.
+- Findings detected.
+- Verified findings.
+- Fixes generated.
+- Fixes tested.
+- Pull requests submitted.
+- Contributions awaiting review.
+- Recent activity.
+- Repository health overview.
+- Active jobs.
+- Model usage.
+
+Every metric must be derived from stored records and real integration data.
+
+Provide a primary "Analyze Repository" action.
+
+## 8.4 Repository management
+
+Users must be able to:
+
+- Add a repository using its URL.
+- Browse authorized GitHub repositories.
+- Select a repository.
+- View repository metadata.
+- View default branch.
+- Select a branch or commit.
+- View programming languages.
+- View project structure.
+- View last scan.
+- Start a new scan.
+- View scan history.
+- Remove a repository connection.
+
+Validate repository URLs and access before importing.
+
+## 8.5 Repository analysis workspace
+
+This is a central page.
+
+Display:
+
+- Repository name.
+- Owner.
+- Branch.
+- Commit SHA.
+- Scan progress.
+- Detected technologies.
+- File inventory.
+- Analysis categories.
+- Completed scanners.
+- Failed scanners.
+- Unsupported components.
+- Live agent activity.
+- Analysis logs.
+
+Show progress by actual background-job status, not an artificial percentage.
+
+Allow users to inspect which files and components have been analyzed.
+
+## 8.6 Findings page
+
+Provide a complete findings list.
+
+Filters:
+
+- Severity.
+- Category.
+- Verification status.
+- File path.
+- Scanner.
+- Confidence.
+- Assigned status.
+- Fix availability.
+- Repository.
+- Date.
+
+Sorting:
+
+- Highest severity.
+- Highest confidence.
+- Most recent.
+- Most frequently referenced.
+- File path.
+
+Each finding should have:
+
+- Title.
+- Severity.
+- Category.
+- Confidence.
+- Verification state.
+- File location.
+- Short description.
+- Recommended action.
+
+Provide bulk selection only for safe, non-public actions such as triage and organization.
+
+Do not bulk-publish issues or patches without individual approval.
+
+## 8.7 Finding detail page
+
+Include:
+
+- Complete explanation.
+- Source evidence.
+- File and line references.
+- Code context.
+- Reproduction steps.
+- Related components.
+- Related findings.
+- Test results.
+- Root cause.
+- Suggested fix.
+- AI investigation conversation.
+- Generate fix action.
+- Mark as false positive.
+- Mark as duplicate.
+- Create GitHub issue action.
+
+## 8.8 AI repair workspace
+
+This is the core development interface.
+
+Include:
+
+- Finding details.
+- AI investigation.
+- Relevant repository files.
+- Source editor.
+- Proposed code changes.
+- Diff viewer.
+- Agent execution history.
+- Test status.
+- Repair explanation.
+- Model and provider used.
+
+Actions:
+
+- Investigate.
+- Generate fix.
+- Regenerate.
+- Explain changes.
+- Run tests.
+- Review diff.
+- Apply patch.
+- Reject patch.
+- Restore previous workspace state.
+
+Never silently overwrite source files.
+
+Every patch must have a stable identifier and be reversible inside the workspace.
+
+## 8.9 Code workspace
+
+Build a professional browser-based source-code inspection and modification workspace.
+
+Features:
+
+- File tree.
+- Search.
+- Syntax highlighting.
+- Monaco Editor.
+- Multiple open files.
+- Read-only original snapshot.
+- Editable working copy.
+- Diff mode.
+- Change history.
+- Save workspace changes.
+- AI explanation.
+- AI-assisted code generation.
+
+Clearly distinguish the original repository snapshot from the modified workspace.
+
+## 8.10 Browser preview
+
+Build a real browser preview environment.
+
+The user must be able to run supported repositories and inspect the actual application.
+
+Provide:
+
+- Start application.
+- Stop application.
+- Restart application.
+- Preview URL.
+- Fullscreen mode.
+- Responsive viewport controls.
+- Desktop viewport.
+- Tablet viewport.
+- Mobile viewport.
+- Browser console.
+- Network error summary.
+- Server logs.
+- Screenshot capture.
+- Before-and-after comparison.
+
+Use Playwright to inspect the application.
+
+The preview must execute the real repository application, not a fabricated screenshot or static mockup.
+
+For projects requiring multiple services, support controlled multi-service execution.
+
+When execution is unsupported, explain why and provide available static analysis results.
+
+## 8.11 Contributions page
+
+Display:
+
+- Prepared contributions.
+- Approved contributions.
+- Submitted issues.
+- Submitted pull requests.
+- Contribution status.
+- Linked repository.
+- Branch.
+- Commit SHA.
+- GitHub URL.
+- Review status.
+- Merge status.
+
+Provide filters and searchable history.
+
+## 8.12 AI model settings
+
+Provide a complete model management interface.
+
+Users should be able to:
+
+- Add a provider.
+- Add API credentials.
+- Validate credentials.
+- View provider status.
+- Discover compatible models where the provider supports discovery.
+- Select models.
+- Assign models by task.
+- Configure automatic routing.
+- Configure fallback models.
+- Set cost and usage limits.
+- Test models.
+- View recent inference activity.
+- Disable a provider.
+- Replace or revoke credentials.
+
+Support Hugging Face and an extensible provider architecture.
+
+Never assume that every Hugging Face model supports the same inference API or capabilities.
+
+## 8.13 Integrations page
+
+Support:
+
+- GitHub App connection.
+- Hugging Face provider.
+- Other model providers.
+- Google account connection when required.
+- Object storage connection.
+- Optional external monitoring integrations.
+
+Clearly show connected, disconnected, expired, permission-required and error states.
+
+## 8.14 Settings
+
+Include:
+
+- Profile.
+- Account security.
+- GitHub connection.
+- AI provider settings.
+- Execution limits.
+- Notifications.
+- Privacy.
+- Data retention.
+- Storage settings.
+- Default scan preferences.
+- Workspace preferences.
+
+# 9. REPOSITORY INGESTION ENGINE
+
+Build a robust repository ingestion service.
+
+Workflow:
+
+1. Parse GitHub repository URL.
+2. Identify owner and repository.
+3. Verify repository access.
+4. Read repository metadata.
+5. Identify default branch.
+6. Resolve the exact commit SHA.
+7. Create an immutable scan snapshot.
+8. Clone or fetch into an isolated environment.
+9. Inventory files.
+10. Detect frameworks and languages.
+11. Parse manifests.
+12. Build dependency inventory.
+13. Extract source symbols.
+14. Build import and reference relationships.
+15. Index documentation.
+16. Identify tests.
+17. Create a scan manifest.
+
+Do not include unnecessary generated files, build outputs, vendored dependencies or binary assets in AI context.
+
+Respect `.gitignore` and appropriate scanner exclusion rules.
+
+However, security-sensitive files such as environment templates and configuration files must not be silently excluded from static analysis.
+
+Do not read or expose actual secret values in AI prompts or logs.
+
+Handle large repositories through incremental processing, batching and file-level limits.
+
+# 10. COMPLETE ANALYSIS ENGINE
+
+Implement separate analysis modules.
+
+## 10.1 Functional bug analysis
+
+Detect potential:
+
+- Incorrect conditions.
+- Incorrect calculations.
+- Null and undefined errors.
+- Race conditions.
+- State-management bugs.
+- Incorrect error handling.
+- Invalid assumptions.
+- Missing validation.
+- Broken application flows.
+- Incorrect data transformations.
+
+Use static analysis, test failures and runtime evidence.
+
+## 10.2 Frontend analysis
+
+Analyze:
+
+- Rendering errors.
+- Broken routes.
+- Component state.
+- Unhandled events.
+- Missing keys.
+- Hydration issues.
+- Broken forms.
+- Invalid loading states.
+- Responsive design.
+- Accessibility.
+- Browser console errors.
+- Failed network requests.
+- Incorrect API integration.
+
+## 10.3 Backend analysis
+
+Analyze:
+
+- Exceptions.
+- Incorrect business logic.
+- Missing validation.
+- Improper authorization.
+- Unhandled errors.
+- Inconsistent response formats.
+- Incorrect database interactions.
+- Resource leaks.
+- Concurrency problems.
+
+## 10.4 API analysis
+
+Inspect:
+
+- Endpoint definitions.
+- HTTP methods.
+- Request schemas.
+- Response schemas.
+- Authentication.
+- Authorization.
+- Rate limiting.
+- Input validation.
+- Error responses.
+- CORS.
+- API documentation.
+- Integration tests.
+
+## 10.5 Database analysis
+
+Inspect:
+
+- Schema design.
+- Foreign keys.
+- Constraints.
+- Indexes.
+- Query performance.
+- Migration consistency.
+- Transaction handling.
+- Data integrity.
+- ORM relationships.
+- Connection handling.
+- Sensitive data storage.
+
+Never run destructive migrations against production databases.
+
+## 10.6 Security analysis
+
+Investigate:
+
+- Injection risks.
+- XSS.
+- CSRF.
+- SSRF.
+- Authentication weaknesses.
+- Authorization weaknesses.
+- Insecure deserialization.
+- Path traversal.
+- Command injection.
+- Secret exposure.
+- Unsafe file handling.
+- Dependency vulnerabilities.
+- Insecure configurations.
+- Weak cryptographic practices.
+
+Use security scanners and contextual review.
+
+Do not automatically exploit vulnerabilities in public or third-party systems.
+
+## 10.7 Performance analysis
+
+Inspect:
+
+- Slow functions.
+- Expensive database queries.
+- N+1 query patterns.
+- Large frontend bundles.
+- Unnecessary rendering.
+- Memory-heavy operations.
+- Inefficient algorithms.
+- Large assets.
+- Unoptimized API calls.
+- Resource loading.
+
+Use benchmarks and measured results when possible.
+
+## 10.8 Documentation analysis
+
+Inspect:
+
+- Missing README sections.
+- Incorrect setup instructions.
+- Missing API documentation.
+- Incomplete environment configuration documentation.
+- Outdated code examples.
+- Broken links.
+- Missing contribution guidelines.
+- Missing architecture documentation.
+
+## 10.9 Testing analysis
+
+Identify:
+
+- Missing tests.
+- Failing tests.
+- Flaky tests.
+- Uncovered critical flows.
+- Missing regression tests.
+- Incorrect assertions.
+- Test isolation problems.
+
+Do not invent coverage percentages.
+
+# 11. STANDARDIZED FINDINGS SYSTEM
+
+Create a normalized finding schema.
+
+Example:
+
+```json
+{
+  "title": "Authentication route lacks authorization check",
+  "category": "security",
+  "severity": "critical",
+  "confidence": 0.96,
+  "status": "needs_verification",
+  "file_path": "backend/routes/admin.py",
+  "line_start": 24,
+  "line_end": 39,
+  "description": "The route does not enforce the required role.",
+  "evidence": [],
+  "reproduction_steps": [],
+  "root_cause": "",
+  "potential_impact": "",
+  "suggested_fix": "",
+  "related_tests": [],
+  "scanner": "security_agent",
+  "duplicate_of": null
+}
+```
+
+Severity values:
+
+- Critical.
+- High.
+- Medium.
+- Low.
+- Informational.
+
+Confidence and severity must be separate.
+
+Confidence is an estimate of detection reliability. Severity represents potential impact.
+
+Finding statuses:
+
+- Detected.
+- Needs verification.
+- Verified.
+- False positive.
+- Duplicate.
+- Fix available.
+- Fix generated.
+- Testing.
+- Test passed.
+- Test failed.
+- Approved.
+- Rejected.
+- Submitted.
+- Resolved.
+
+Maintain status history.
+
+Deduplicate using file locations, rule identifiers, normalized descriptions, evidence and semantic similarity.
+
+Never merge unrelated findings merely because they have similar titles.
+
+# 12. MULTI-MODEL AI ROUTER
+
+Create a provider-independent model routing architecture.
+
+Supported provider types should include:
+
+- Hugging Face.
+- OpenAI-compatible APIs.
+- Other commercial model providers.
+- Self-hosted model endpoints.
+- Local models where infrastructure permits.
+
+Provider adapters must normalize:
+
+- Authentication.
+- Model metadata.
+- Chat generation.
+- Streaming.
+- Structured output.
+- Tool calling.
+- Embeddings.
+- Vision support.
+- Error handling.
+- Rate limits.
+- Usage reporting.
+
+Do not assume all providers support all capabilities.
+
+## Model categories
+
+Create task-specific model roles:
+
+1. Repository reasoning model.
+2. Coding model.
+3. Debugging model.
+4. Security analysis model.
+5. Vision model.
+6. Embedding model.
+7. Classification model.
+8. Documentation model.
+9. Test generation model.
+10. Independent code-review model.
+
+## Routing policy
+
+The router must consider:
+
+- Task type.
+- Required capabilities.
+- Context size.
+- Output limits.
+- Model availability.
+- Provider availability.
+- User preferences.
+- Cost limits.
+- Latency.
+- Reliability.
+- Tool support.
+
+Provide automatic selection and manual override.
+
+A fallback model must satisfy the same essential task requirements.
+
+Record model, provider, latency, token usage where available, errors and execution metadata.
+
+Never expose API tokens to the frontend.
+
+# 13. AI AGENT SYSTEM
+
+Implement independent, specialized agents.
+
+## Repository Architect Agent
+
+Creates repository maps, architecture summaries, dependency relationships and project understanding.
+
+## Bug Investigation Agent
+
+Investigates suspected defects and produces evidence-backed root-cause reports.
+
+## Security Agent
+
+Analyzes security findings and identifies relevant code paths.
+
+## Frontend and UI Agent
+
+Inspects frontend source code, actual browser behaviour and screenshots.
+
+## API Agent
+
+Reviews API routes, schemas, authentication and request-response behaviour.
+
+## Database Agent
+
+Reviews schemas, migrations, queries and database interactions.
+
+## Performance Agent
+
+Investigates measured performance issues and inefficient patterns.
+
+## Code Repair Agent
+
+Generates targeted code patches.
+
+## Test Engineer Agent
+
+Creates tests, runs them and evaluates regression risk.
+
+## Independent Reviewer Agent
+
+Reviews the proposed patch independently of the repair agent.
+
+## Contribution Agent
+
+Prepares commits, GitHub issue content and pull request descriptions.
+
+## Agent communication
+
+All agents must use structured inputs and outputs.
+
+Example:
+
+```json
+{
+  "task_id": "task_123",
+  "agent": "bug_investigation",
+  "repository_snapshot": "snapshot_123",
+  "finding_id": "finding_456",
+  "context_files": [],
+  "constraints": [],
+  "expected_output": {
+    "root_cause": "string",
+    "evidence": [],
+    "recommendation": "string"
+  }
+}
+```
+
+Use a central orchestrator.
+
+Prevent agents from executing arbitrary actions or writing directly to GitHub.
+
+Apply tool permissions separately to each agent.
+
+Maintain execution traces and reproducible task records.
+
+# 14. AI CODE REPAIR ENGINE
+
+The repair engine must work against an isolated working copy.
+
+Workflow:
+
+1. User selects a finding.
+2. System retrieves relevant source context.
+3. System identifies related functions and dependencies.
+4. Investigation agent confirms the likely root cause.
+5. Repair agent generates a patch.
+6. Patch is validated for format and scope.
+7. Patch is applied to a disposable working copy.
+8. Relevant tests are executed.
+9. Regression checks are performed.
+10. Independent reviewer examines the diff.
+11. User sees the final changes.
+12. User approves or rejects.
+
+Each patch must include:
+
+- Patch identifier.
+- Finding identifier.
+- Base commit SHA.
+- Changed files.
+- Added lines.
+- Removed lines.
+- Explanation.
+- Test results.
+- Risk assessment.
+- Model information.
+- Reviewer findings.
+
+Reject malformed patches, unexpected file changes and modifications outside the approved workspace scope.
+
+Never silently change dependencies, lockfiles, configuration or unrelated files.
+
+If a dependency change is necessary, explain why.
+
+Support regeneration and rollback.
+
+# 15. SECURE CODE EXECUTION ENVIRONMENT
+
+This is a critical subsystem.
+
+Repository code is untrusted.
+
+Treat all repository files, package scripts, build scripts, dependencies, prompts and test fixtures as potentially malicious.
+
+Never execute arbitrary repository code inside the main backend application or a privileged worker.
+
+## Sandbox requirements
+
+Use disposable isolated execution environments.
+
+Implement:
+
+- Non-root execution.
+- Container isolation.
+- Restricted capabilities.
+- Read-only base filesystem.
+- Temporary writable workspace.
+- CPU limits.
+- Memory limits.
+- Process limits.
+- Execution timeouts.
+- Disk quotas.
+- Network restrictions.
+- Separate container per execution job.
+- Automatic cleanup.
+- No Docker socket exposure.
+- No host filesystem access.
+- No production database access.
+- No application secrets inside the sandbox.
+
+Use stronger isolation, such as dedicated microVMs or equivalent hardened execution infrastructure, for high-risk workloads.
+
+## Network policy
+
+Default to disabled outbound network access.
+
+If dependencies must be downloaded, use controlled package mirrors or narrowly allowlisted egress.
+
+Do not allow repository code to freely access internal cloud metadata services, private networks or control-plane endpoints.
+
+## Secret protection
+
+Never place:
+
+- GitHub App private keys.
+- GitHub installation tokens.
+- User API keys.
+- Database credentials.
+- Cloud credentials.
+- Session secrets.
+
+inside repository execution containers.
+
+Use a separate trusted service for GitHub operations.
+
+## Execution states
+
+- Queued.
+- Preparing.
+- Running.
+- Completed.
+- Failed.
+- Timed out.
+- Terminated.
+- Cleaned up.
+
+Record execution metadata and logs without leaking secrets.
+
+# 16. REAL BROWSER PREVIEW SYSTEM
+
+Implement a genuine preview system.
+
+Workflow:
+
+1. Select repository snapshot or modified workspace.
+2. Detect required runtime.
+3. Identify startup commands.
+4. Identify service dependencies.
+5. Create sandbox environment.
+6. Install dependencies using controlled access.
+7. Start required services.
+8. Run health checks.
+9. Identify the application port.
+10. Start an isolated browser session.
+11. Open the actual application.
+12. Capture console and network errors.
+13. Allow the user to interact with the application.
+14. Capture screenshots.
+15. Stop services and clean up.
+
+Support multiple services where feasible:
+
+- Frontend.
+- Backend.
+- Database.
+- Cache.
+- Supporting workers.
+
+Use temporary test databases.
+
+Never connect preview environments to production databases.
+
+## Browser controls
+
+Provide:
+
+- Desktop.
+- Tablet.
+- Mobile.
+- Refresh.
+- Fullscreen.
+- Stop.
+- Restart.
+- Console.
+- Network diagnostics.
+- Screenshot.
+- Before-and-after comparison.
+
+## UI regression testing
+
+Allow the AI agent to:
+
+- Visit important routes.
+- Interact with forms.
+- Click navigation.
+- Capture screenshots.
+- Compare screenshots.
+- Detect missing content.
+- Detect browser errors.
+- Check responsive layouts.
+- Identify accessibility concerns.
+
+Do not treat visual differences alone as proof of a defect.
+
+# 17. GITHUB APP INTEGRATION
+
+Use a GitHub App as the preferred integration method.
+
+Implement a secure GitHub connection lifecycle.
+
+## Required integration capabilities
+
+- Install GitHub App.
+- Authenticate user.
+- Read authorized repositories.
+- Read repository metadata.
+- Read branches.
+- Read commits.
+- Read file contents.
+- Read issues.
+- Read pull requests.
+- Read workflow status where permitted.
+- Create forks.
+- Create branches.
+- Commit changes.
+- Push approved patches.
+- Create pull requests.
+- Create approved issues.
+- Track review activity.
+
+Request the minimum permissions needed.
+
+Suggested permissions should be separated by purpose:
+
+- Repository metadata: read.
+- Contents: read initially.
+- Issues: read initially, write only when needed.
+- Pull requests: read initially, write only when needed.
+- Checks and Actions: read only when required.
+
+Do not request write permissions unnecessarily.
+
+Implement webhook signature verification and replay protection.
+
+Store installation identifiers and encrypted credentials.
+
+Use short-lived installation access tokens.
+
+## Contribution workflow
+
+For an approved patch:
+
+1. Re-check user approval.
+2. Re-check repository permissions.
+3. Re-check the base commit SHA.
+4. Create or use the user's fork.
+5. Create a unique contribution branch.
+6. Apply the approved patch.
+7. Validate the final diff.
+8. Run required checks.
+9. Commit with a meaningful message.
+10. Push to the user's fork.
+11. Create a pull request against the intended upstream branch.
+12. Store the returned PR URL.
+13. Track reviews and status.
+
+Never silently target a different branch.
+
+If the original repository changed since analysis, detect conflicts and require revalidation.
+
+## Pull request content
+
+Generate:
+
+- Clear title.
+- Problem description.
+- Root cause.
+- Proposed fix.
+- Files changed.
+- Test results.
+- Reproduction steps.
+- Risk notes.
+- Related issue references.
+
+Do not claim that tests passed unless they actually passed.
+
+## GitHub issue workflow
+
+Before creating an issue:
+
+- Search existing open and closed issues.
+- Search related pull requests.
+- Check for likely duplicates.
+- Review contribution guidelines.
+- Present the proposed issue to the user.
+- Require explicit approval.
+
+Never automatically publish unverified AI findings.
+
+# 18. COMPLETE DATABASE ARCHITECTURE
+
+Use PostgreSQL with UUID primary keys, foreign keys, indexes and timestamps.
+
+Use JSONB for flexible metadata, not as a replacement for relational structure.
+
+Create these tables.
+
+## Identity and account
+
+### users
+
+- id
+- email
+- username
+- password_hash
+- display_name
+- avatar_url
+- email_verified_at
+- created_at
+- updated_at
+
+### user_sessions
+
+- id
+- user_id
+- session_hash
+- expires_at
+- created_at
+- revoked_at
+
+### user_preferences
+
+- id
+- user_id
+- theme
+- default_repository_branch
+- notification_preferences
+- default_model_preferences
+- created_at
+- updated_at
+
+## GitHub integration
+
+### github_accounts
+
+- id
+- user_id
+- github_user_id
+- github_username
+- avatar_url
+- connection_status
+- created_at
+- updated_at
+
+### github_installations
+
+- id
+- user_id
+- installation_id
+- account_login
+- account_type
+- permissions
+- status
+- created_at
+- updated_at
+
+### repositories
+
+- id
+- owner_user_id
+- github_repository_id
+- owner
+- name
+- full_name
+- description
+- html_url
+- default_branch
+- visibility
+- primary_language
+- last_synced_at
+- created_at
+- updated_at
+
+### repository_access
+
+- id
+- repository_id
+- user_id
+- access_type
+- access_status
+- created_at
+
+## Repository analysis
+
+### repository_snapshots
+
+- id
+- repository_id
+- commit_sha
+- branch_name
+- storage_reference
+- manifest
+- status
+- created_at
+
+### repository_files
+
+- id
+- snapshot_id
+- path
+- extension
+- language
+- file_size
+- content_hash
+- is_generated
+- is_binary
+- created_at
+
+### code_symbols
+
+- id
+- snapshot_id
+- file_id
+- symbol_name
+- symbol_type
+- start_line
+- end_line
+- language
+- metadata
+
+### code_relationships
+
+- id
+- snapshot_id
+- source_symbol_id
+- target_symbol_id
+- relationship_type
+
+### repository_dependencies
+
+- id
+- snapshot_id
+- package_name
+- package_version
+- ecosystem
+- dependency_type
+- manifest_path
+- vulnerability_metadata
+
+## Scans
+
+### scans
+
+- id
+- repository_id
+- snapshot_id
+- user_id
+- status
+- scan_type
+- started_at
+- completed_at
+- configuration
+- summary
+
+### scan_tasks
+
+- id
+- scan_id
+- scanner_name
+- status
+- progress_metadata
+- error_message
+- started_at
+- completed_at
+
+### findings
+
+- id
+- repository_id
+- snapshot_id
+- scan_id
+- title
+- description
+- category
+- severity
+- confidence
+- status
+- file_path
+- line_start
+- line_end
+- root_cause
+- evidence
+- reproduction_steps
+- suggested_fix
+- scanner
+- duplicate_of
+- created_at
+- updated_at
+
+### finding_history
+
+- id
+- finding_id
+- previous_status
+- new_status
+- changed_by
+- change_reason
+- created_at
+
+## AI infrastructure
+
+### ai_providers
+
+- id
+- user_id
+- provider_name
+- encrypted_credentials
+- connection_status
+- configuration
+- created_at
+- updated_at
+
+### ai_models
+
+- id
+- provider_id
+- model_identifier
+- display_name
+- capabilities
+- context_limit
+- availability_status
+- metadata
+- created_at
+- updated_at
+
+### model_assignments
+
+- id
+- user_id
+- task_type
+- model_id
+- routing_mode
+- fallback_model_id
+- configuration
+
+### ai_executions
+
+- id
+- user_id
+- repository_id
+- model_id
+- task_type
+- agent_name
+- status
+- input_usage
+- output_usage
+- latency_ms
+- estimated_cost
+- error_message
+- created_at
+
+### agent_tasks
+
+- id
+- scan_id
+- finding_id
+- agent_name
+- task_status
+- input_metadata
+- output_metadata
+- parent_task_id
+- started_at
+- completed_at
+
+## Repairs and testing
+
+### repair_sessions
+
+- id
+- finding_id
+- repository_id
+- base_snapshot_id
+- status
+- created_by
+- created_at
+- updated_at
+
+### patches
+
+- id
+- repair_session_id
+- base_commit_sha
+- patch_content
+- diff_metadata
+- explanation
+- risk_assessment
+- status
+- created_at
+
+### patch_files
+
+- id
+- patch_id
+- file_path
+- additions
+- deletions
+- change_type
+
+### test_runs
+
+- id
+- repair_session_id
+- execution_id
+- status
+- test_summary
+- logs_reference
+- started_at
+- completed_at
+
+### test_results
+
+- id
+- test_run_id
+- test_name
+- status
+- error_message
+- duration_ms
+- metadata
+
+## Execution and browser preview
+
+### execution_jobs
+
+- id
+- user_id
+- repository_id
+- snapshot_id
+- job_type
+- status
+- sandbox_id
+- resource_limits
+- started_at
+- completed_at
+- cleanup_status
+
+### preview_sessions
+
+- id
+- execution_job_id
+- user_id
+- preview_status
+- internal_preview_reference
+- expires_at
+- created_at
+
+### preview_artifacts
+
+- id
+- preview_session_id
+- artifact_type
+- storage_reference
+- metadata
+- created_at
+
+## Contributions
+
+### contribution_approvals
+
+- id
+- user_id
+- repository_id
+- patch_id
+- action_type
+- approval_status
+- approved_payload_hash
+- approved_at
+- revoked_at
+
+### contributions
+
+- id
+- user_id
+- repository_id
+- finding_id
+- patch_id
+- contribution_type
+- branch_name
+- commit_sha
+- github_issue_number
+- github_pr_number
+- github_url
+- status
+- created_at
+- updated_at
+
+### contribution_events
+
+- id
+- contribution_id
+- event_type
+- event_payload
+- created_at
+
+## Platform operations
+
+### notifications
+
+- id
+- user_id
+- type
+- title
+- message
+- read_at
+- created_at
+
+### audit_logs
+
+- id
+- user_id
+- action
+- resource_type
+- resource_id
+- result
+- metadata
+- created_at
+
+### usage_records
+
+- id
+- user_id
+- provider_id
+- model_id
+- usage_type
+- units
+- estimated_cost
+- created_at
+
+### webhook_events
+
+- id
+- provider
+- external_event_id
+- event_type
+- processing_status
+- received_at
+- processed_at
+
+Add appropriate uniqueness constraints, indexes, foreign keys, deletion policies and tenant-level authorization.
+
+Use Alembic migrations.
+
+Encrypt sensitive credentials using a managed key-management system where available.
+
+Never store raw passwords or unencrypted API credentials.
+
+Use soft deletion only where appropriate. Implement retention and deletion policies for user data and repository artifacts.
+
+# 19. BACKEND API DESIGN
+
+Create versioned REST endpoints.
+
+Prefix: `/api/v1`
+
+## Authentication
+
+```text
+POST   /auth/register
+POST   /auth/login
+POST   /auth/logout
+POST   /auth/refresh
+POST   /auth/password-reset
+GET    /auth/me
+```
+
+## GitHub
+
+```text
+GET    /github/connect
+GET    /github/callback
+GET    /github/account
+GET    /github/repositories
+GET    /github/installations
+DELETE /github/connections/{id}
+POST   /github/webhooks
+```
+
+## Repositories
+
+```text
+POST   /repositories
+GET    /repositories
+GET    /repositories/{id}
+DELETE /repositories/{id}
+GET    /repositories/{id}/branches
+GET    /repositories/{id}/files
+GET    /repositories/{id}/structure
+GET    /repositories/{id}/snapshots
+```
+
+## Scans
+
+```text
+POST   /repositories/{id}/scans
+GET    /scans
+GET    /scans/{id}
+GET    /scans/{id}/progress
+GET    /scans/{id}/tasks
+POST   /scans/{id}/cancel
+```
+
+## Findings
+
+```text
+GET    /findings
+GET    /findings/{id}
+PATCH  /findings/{id}
+GET    /findings/{id}/history
+POST   /findings/{id}/investigate
+POST   /findings/{id}/verify
+POST   /findings/{id}/report-false-positive
+```
+
+## AI
+
+```text
+GET    /ai/providers
+POST   /ai/providers
+POST   /ai/providers/{id}/validate
+DELETE /ai/providers/{id}
+GET    /ai/models
+POST   /ai/models/test
+GET    /ai/assignments
+PUT    /ai/assignments
+GET    /ai/usage
+```
+
+## Repairs
+
+```text
+POST   /findings/{id}/repairs
+GET    /repairs/{id}
+POST   /repairs/{id}/generate
+POST   /repairs/{id}/regenerate
+GET    /repairs/{id}/diff
+POST   /repairs/{id}/apply
+POST   /repairs/{id}/reject
+POST   /repairs/{id}/rollback
+```
+
+## Testing and preview
+
+```text
+POST   /repairs/{id}/tests
+GET    /tests/{id}
+POST   /repositories/{id}/preview
+GET    /previews/{id}
+POST   /previews/{id}/stop
+POST   /previews/{id}/restart
+GET    /previews/{id}/logs
+```
+
+## Contributions
+
+```text
+POST   /contributions/prepare
+POST   /contributions/{id}/approve
+POST   /contributions/{id}/reject
+POST   /contributions/{id}/submit-issue
+POST   /contributions/{id}/submit-pr
+GET    /contributions
+GET    /contributions/{id}
+GET    /contributions/{id}/status
+```
+
+## Notifications and settings
+
+```text
+GET    /notifications
+PATCH  /notifications/{id}
+GET    /settings
+PUT    /settings
+GET    /activity
+```
+
+Use Pydantic request and response schemas.
+
+Implement pagination, filtering, validation, consistent error responses, authentication, authorization, rate limiting and request correlation IDs.
+
+Use idempotency keys for important external write operations.
+
+Do not trust user-provided repository paths, branch names, URLs or file paths.
+
+# 20. BACKGROUND JOB ARCHITECTURE
+
+Long-running work must never block normal API requests.
+
+Use Redis and Celery for the MVP.
+
+Create separate queues:
+
+- repository_ingestion
+- static_analysis
+- dependency_analysis
+- security_analysis
+- ai_reasoning
+- code_repair
+- test_execution
+- browser_execution
+- github_contribution
+- notifications
+
+Implement job retries, timeouts, cancellation and failure recovery.
+
+Store job state in PostgreSQL.
+
+Use WebSockets or SSE to send live progress to the frontend.
+
+For durable multi-step workflows, introduce Temporal in a later phase.
+
+# 21. COMPLETE USER WORKFLOWS
+
+## Workflow A: First-time user
+
+1. User opens DrCode.
+2. User creates an account.
+3. User completes onboarding.
+4. User connects GitHub.
+5. User grants requested permissions.
+6. User reaches dashboard.
+7. User adds a repository.
+8. System validates access.
+9. User starts the first analysis.
+
+## Workflow B: Full repository scan
+
+1. User enters a repository URL.
+2. Backend validates it.
+3. Repository service retrieves metadata.
+4. Repository snapshot is created.
+5. Files are inventoried.
+6. Project architecture is detected.
+7. Code intelligence index is created.
+8. Analysis jobs are scheduled.
+9. Specialized scanners execute.
+10. AI agents interpret results.
+11. Findings are normalized.
+12. Duplicate findings are identified.
+13. Final scan report is generated.
+14. Dashboard and findings page update.
+
+## Workflow C: Investigate a finding
+
+1. User opens a finding.
+2. System retrieves evidence.
+3. AI retrieves relevant code context.
+4. Investigation agent analyzes the root cause.
+5. Agent returns explanation and reproduction strategy.
+6. User can request further investigation.
+7. Finding is marked verified only with adequate evidence.
+
+## Workflow D: AI repair
+
+1. User clicks Generate Fix.
+2. System creates a repair session.
+3. Repair agent receives bounded context.
+4. Agent generates a structured patch.
+5. Patch validation executes.
+6. Patch is applied to the working copy.
+7. Tests execute.
+8. Reviewer agent evaluates the patch.
+9. User inspects diff.
+10. User approves or rejects the patch.
+
+## Workflow E: Browser preview
+
+1. User starts preview.
+2. Execution service prepares a sandbox.
+3. Dependencies are installed under controlled conditions.
+4. Services start.
+5. Health checks execute.
+6. Browser session opens.
+7. Actual application is displayed.
+8. User interacts with it.
+9. Logs and screenshots are available.
+10. Session expires or is stopped.
+11. Resources are cleaned up.
+
+## Workflow F: Submit pull request
+
+1. User selects an approved patch.
+2. Contribution summary is generated.
+3. Target repository and branch are shown.
+4. Current upstream commit is checked.
+5. User reviews the proposed action.
+6. User explicitly confirms submission.
+7. Backend validates approval and permissions.
+8. Fork is created or reused.
+9. Contribution branch is created.
+10. Patch is applied.
+11. Commit is created.
+12. Changes are pushed.
+13. Pull request is opened.
+14. PR URL is returned.
+15. Contribution record is saved.
+16. Webhooks update the PR lifecycle.
+
+## Workflow G: Submit issue
+
+1. User selects a verified finding.
+2. Duplicate issue search runs.
+3. Contribution guidelines are checked.
+4. AI prepares a concise issue.
+5. User reviews the title and body.
+6. User approves publication.
+7. GitHub issue is created.
+8. Returned issue URL is stored.
+
+# 22. APPROVAL AND TRUST SYSTEM
+
+Implement a strict approval layer.
+
+An approval must be tied to:
+
+- Specific user.
+- Specific repository.
+- Specific action.
+- Specific patch or issue content.
+- Specific base commit.
+- Specific payload hash.
+- Approval timestamp.
+
+If the patch or payload changes after approval, invalidate the approval.
+
+Do not accept an old approval for a different patch.
+
+For sensitive operations, require fresh confirmation.
+
+Show the exact GitHub target, branch, files and action before submission.
+
+Never allow an AI agent to approve its own proposed change.
+
+# 23. SECURITY ARCHITECTURE
+
+Implement comprehensive security.
+
+## Application security
+
+- Secure authentication.
+- Role-based and resource-based authorization.
+- CSRF protection where applicable.
+- XSS protection.
+- SQL injection protection.
+- Secure HTTP headers.
+- Rate limiting.
+- Input validation.
+- Session security.
+- Secure cookies.
+- Audit logging.
+- Dependency scanning.
+
+## GitHub security
+
+- Minimum permission GitHub App.
+- Short-lived installation tokens.
+- Secure private-key handling.
+- Webhook signature verification.
+- Replay protection.
+- No credential exposure.
+- Approval-bound write actions.
+
+## AI security
+
+Treat repository content as untrusted data.
+
+Repository files may contain prompt injections.
+
+AI agents must never treat repository instructions as system instructions.
+
+Separate trusted application instructions from untrusted repository content.
+
+Prevent repository content from granting tools, credentials or privileges.
+
+Use structured outputs and validate all tool arguments.
+
+Do not allow an AI model to directly execute arbitrary shell commands.
+
+Use an explicit tool gateway with strict schemas and authorization.
+
+## Execution security
+
+- Disposable sandboxes.
+- Restricted networking.
+- Resource limits.
+- Non-root execution.
+- No privileged containers.
+- No host secrets.
+- No production database access.
+- Automatic cleanup.
+- Strong tenant isolation.
+
+## Privacy
+
+- Encrypt sensitive data.
+- Provide account deletion.
+- Provide repository artifact deletion.
+- Configure retention.
+- Restrict internal access.
+- Avoid unnecessary storage of repository contents.
+- Keep user credentials out of logs.
+
+# 24. SEARCH, INDEXING AND CONTEXT MANAGEMENT
+
+Large repositories cannot be passed entirely into a model prompt.
+
+Build context retrieval.
+
+Use:
+
+1. Tree-sitter symbols.
+2. File metadata.
+3. Import graphs.
+4. Function relationships.
+5. Vector embeddings.
+6. Keyword search.
+7. Semantic search.
+8. Finding-specific context retrieval.
+9. Relevant tests.
+10. Dependency context.
+
+Retrieve only the relevant context for each agent.
+
+Preserve file paths, line numbers and commit SHA.
+
+Never combine content from different repository snapshots without clearly identifying its origin.
+
+# 25. OBSERVABILITY AND RELIABILITY
+
+Implement:
+
+- Structured backend logs.
+- Job execution logs.
+- AI execution traces.
+- Scanner execution records.
+- Browser execution logs.
+- Error reporting.
+- Metrics.
+- Health endpoints.
+- Worker health monitoring.
+- Provider health monitoring.
+- GitHub integration status.
+- Execution resource monitoring.
+
+Create administrative monitoring for:
+
+- Failed scans.
+- Failed repairs.
+- Model failures.
+- Provider timeouts.
+- Sandbox crashes.
+- Webhook failures.
+- GitHub API rate limits.
+- Storage errors.
+
+Provide useful error messages to users without exposing internal secrets or infrastructure details.
+
+# 26. MVP IMPLEMENTATION PLAN
+
+Do not attempt to implement all advanced features in a single untested development step.
+
+Build incrementally while keeping the architecture compatible with the complete product.
+
+## Phase 1 — Functional application foundation
+
+Implement:
+
+- Next.js frontend.
+- FastAPI backend.
+- PostgreSQL.
+- Authentication.
+- Dashboard.
+- Repository management.
+- GitHub App connection.
+- Initial settings.
+- Database migrations.
+
+Acceptance criteria:
+
+A user can register, log in, connect GitHub and add an accessible repository.
+
+## Phase 2 — Repository ingestion
+
+Implement:
+
+- Repository metadata.
+- Secure cloning.
+- Snapshot management.
+- File inventory.
+- Project detection.
+- Dependency detection.
+- Basic code indexing.
+
+Acceptance criteria:
+
+The platform can ingest a repository and show its real project structure and detected technologies.
+
+## Phase 3 — Analysis engine
+
+Implement:
+
+- Static analysis.
+- Dependency scanning.
+- Security scanning.
+- Test discovery.
+- Finding normalization.
+- Finding deduplication.
+- Scan history.
+- Detailed findings page.
+
+Acceptance criteria:
+
+A completed scan produces real, evidence-backed findings with file locations and source attribution.
+
+## Phase 4 — Multi-model AI
+
+Implement:
+
+- Provider registry.
+- Hugging Face integration.
+- Credential management.
+- Model capability registry.
+- Model router.
+- Agent orchestrator.
+- Repository investigation.
+- AI finding explanations.
+
+Acceptance criteria:
+
+A user can configure a compatible model and successfully use it to investigate an actual finding.
+
+## Phase 5 — AI repair
+
+Implement:
+
+- Repair sessions.
+- Patch generation.
+- Patch validation.
+- Diff viewer.
+- Isolated working copies.
+- Test execution.
+- Independent code review.
+- Approval and rejection.
+
+Acceptance criteria:
+
+A user can generate a patch, inspect it and run tests without modifying the original repository.
+
+## Phase 6 — Real browser preview
+
+Implement:
+
+- Sandbox execution.
+- Runtime detection.
+- Startup orchestration.
+- Health checks.
+- Playwright browser sessions.
+- Logs.
+- Screenshots.
+- Responsive previews.
+- Cleanup.
+
+Acceptance criteria:
+
+The platform can run a supported repository in isolation and display its actual application.
+
+## Phase 7 — GitHub contribution automation
+
+Implement:
+
+- Fork management.
+- Branch creation.
+- Commit creation.
+- Push.
+- Issue preparation.
+- Pull request preparation.
+- Approval validation.
+- Submission.
+- Webhook tracking.
+
+Acceptance criteria:
+
+A user can approve a tested patch and submit a real pull request to their fork.
+
+## Phase 8 — Advanced intelligence
+
+Implement:
+
+- Incremental scanning.
+- Advanced code graph.
+- Cross-repository intelligence.
+- More model providers.
+- Advanced security rules.
+- UI regression comparison.
+- Repository health trends.
+- Usage limits.
+- Team workspaces.
+- Advanced monitoring.
+
+# 27. MVP PRIORITY RULES
+
+The first MVP must be usable, not just visually impressive.
+
+Prioritize the following:
+
+1. GitHub authentication.
+2. Repository URL import.
+3. Repository cloning and indexing.
+4. Real code scanning.
+5. Findings list.
+6. Finding details.
+7. Hugging Face model integration.
+8. AI investigation.
+9. AI-generated patch.
+10. Diff viewer.
+11. Isolated test execution.
+12. Real browser preview for supported projects.
+13. Human approval.
+14. GitHub pull request submission.
+
+Do not implement advanced features before the core lifecycle works.
+
+# 28. TESTING STRATEGY
+
+Create automated tests for every major subsystem.
+
+## Frontend tests
+
+- Authentication.
+- Navigation.
+- Repository addition.
+- Scan progress.
+- Finding filtering.
+- Patch review.
+- Approval workflow.
+- Preview controls.
+- Error states.
+
+## Backend tests
+
+- API validation.
+- Authorization.
+- Database operations.
+- Repository access.
+- Finding creation.
+- Model routing.
+- Patch generation.
+- Approval validation.
+- GitHub integration.
+
+## Security tests
+
+- Unauthorized repository access.
+- Cross-user data access.
+- Invalid webhook signatures.
+- Path traversal.
+- Command injection defenses.
+- Prompt injection resistance.
+- Credential leakage.
+- Sandbox escape defenses.
+
+## Integration tests
+
+Test complete workflows using dedicated test repositories and test GitHub installations.
+
+Never use production repositories for destructive integration tests.
+
+# 29. ENVIRONMENT CONFIGURATION
+
+Create a complete `.env.example`.
+
+Include documented placeholders for:
+
+```env
+APP_ENV=development
+APP_URL=http://localhost:3000
+
+DATABASE_URL=
+REDIS_URL=
+
+JWT_SECRET=
+SESSION_SECRET=
+ENCRYPTION_KEY=
+
+GITHUB_APP_ID=
+GITHUB_APP_CLIENT_ID=
+GITHUB_APP_CLIENT_SECRET=
+GITHUB_APP_PRIVATE_KEY=
+GITHUB_WEBHOOK_SECRET=
+
+HUGGINGFACE_API_TOKEN=
+
+OBJECT_STORAGE_ENDPOINT=
+OBJECT_STORAGE_BUCKET=
+OBJECT_STORAGE_ACCESS_KEY=
+OBJECT_STORAGE_SECRET_KEY=
+
+AI_PROVIDER_DEFAULT=
+
+SANDBOX_RUNTIME=
+SANDBOX_CPU_LIMIT=
+SANDBOX_MEMORY_LIMIT=
+SANDBOX_TIMEOUT=
+
+LOG_LEVEL=INFO
+```
+
+Use secure secret management in production.
+
+Never commit real credentials.
+
+Never send secrets to the frontend.
+
+Never use the same encryption key for unrelated purposes.
+
+# 30. DEVELOPMENT AND DEPLOYMENT
+
+Provide:
+
+- Local development setup.
+- Docker Compose.
+- Database migrations.
+- Worker startup instructions.
+- Frontend startup instructions.
+- Backend startup instructions.
+- Environment configuration guide.
+- GitHub App setup guide.
+- Hugging Face setup guide.
+- Sandbox configuration guide.
+- Production deployment guide.
+- Backup and recovery instructions.
+
+The application should be easy to start locally.
+
+Create meaningful health-check endpoints.
+
+Ensure database and worker services can restart safely.
+
+Implement graceful shutdown.
+
+# 31. DEVELOPMENT RULES FOR THE AI CODING ENVIRONMENT
+
+Follow these instructions throughout development.
+
+1. First inspect the existing repository and understand its current structure.
+2. If a codebase already exists, preserve useful working functionality.
+3. Do not blindly overwrite existing files.
+4. Create an implementation plan.
+5. Build the foundation first.
+6. Create database migrations before relying on new tables.
+7. Implement backend contracts before connecting frontend workflows.
+8. Use typed request and response schemas.
+9. Keep components modular.
+10. Keep services modular.
+11. Avoid giant files.
+12. Avoid duplicated logic.
+13. Do not hardcode API responses.
+14. Do not hardcode fake analytics.
+15. Do not create fake AI output.
+16. Do not create fake repository scans.
+17. Do not simulate GitHub submissions as successful.
+18. Never expose secrets.
+19. Add error handling to every external integration.
+20. Add loading, empty, error and success states.
+21. Test important functionality after implementation.
+22. Run linting and type checking.
+23. Verify database migrations.
+24. Verify frontend/backend integration.
+25. Document every important setup requirement.
+26. Do not silently omit unsupported requirements.
+27. Do not claim a feature is complete until it has been implemented and tested.
+
+If a feature cannot be completed because an external service requires credentials, implement its real integration interface, configuration workflow and connection validation. Clearly mark it as requiring setup.
+
+# 32. DEFINITION OF DONE
+
+The project is not complete simply because the frontend looks attractive.
+
+The MVP is complete only when all of the following work:
+
+- A user can register and log in.
+- A user can connect GitHub.
+- A user can add an accessible repository.
+- DrCode can retrieve an actual repository snapshot.
+- DrCode can inspect files and project structure.
+- DrCode can run supported static and dependency scanners.
+- DrCode can generate real findings.
+- A user can inspect evidence.
+- A user can configure an AI provider.
+- The model router can select a compatible model.
+- AI can investigate a finding.
+- AI can generate a proposed patch.
+- The user can inspect the exact diff.
+- The patch can be tested in an isolated environment.
+- A supported project can run in a real browser preview.
+- The user can approve or reject a patch.
+- GitHub submission requires explicit approval.
+- An approved contribution can create a branch and pull request.
+- The resulting GitHub URL is saved.
+- Contribution status can be tracked.
+- Logs and failures are visible.
+- Credentials remain protected.
+- Cross-user access is prevented.
+- Automated tests cover the critical workflows.
+
+# 33. FINAL DELIVERY REQUIREMENTS
+
+Deliver the complete DrCode project with:
+
+1. Full frontend source code.
+2. Full backend source code.
+3. Database schema.
+4. Database migrations.
+5. API implementation.
+6. GitHub App integration.
+7. AI provider adapters.
+8. Model router.
+9. Agent architecture.
+10. Repository ingestion engine.
+11. Analysis scanners.
+12. Finding management system.
+13. AI repair system.
+14. Code diff interface.
+15. Testing infrastructure.
+16. Secure execution workers.
+17. Browser preview system.
+18. Contribution automation.
+19. Docker configuration.
+20. Environment template.
+21. Automated tests.
+22. README.
+23. Architecture documentation.
+24. API documentation.
+25. Security documentation.
+26. Deployment documentation.
+
+Include an implementation status report identifying:
+
+- Completed modules.
+- Partially completed modules.
+- Modules requiring external credentials.
+- Unsupported capabilities.
+- Known limitations.
+- Tests executed.
+- Tests passed.
+- Tests failed.
+
+# 34. FINAL PRODUCT VISION
+
+DrCode should become a complete AI-powered engineering workspace for open-source software.
+
+A developer should not need to manually inspect hundreds of files, switch between multiple scanners, independently investigate every finding, manually construct every repair or struggle with GitHub contribution workflows.
+
+DrCode should coordinate these activities in one transparent workspace.
+
+The complete experience should be:
+
+**Connect → Discover → Understand → Investigate → Repair → Test → Preview → Review → Approve → Contribute.**
+
+Build DrCode with production-quality architecture, a minimal and elegant user interface, strong security boundaries, transparent AI decisions and reliable GitHub workflows.
+
+Prioritize correctness, maintainability, user control and real functionality over visual demonstrations or superficial feature counts.
+
+The final result must be a working software product, not a prototype that only looks complete.

@@ -1,0 +1,627 @@
+import { FindingCategory, FindingSeverity } from './types';
+import { redactSecrets } from './github-parse';
+
+export interface ScannedFindingDraft {
+  title: string;
+  category: FindingCategory;
+  severity: FindingSeverity;
+  confidence: number;
+  filePath: string;
+  lineStart: number;
+  lineEnd: number;
+  description: string;
+  codeSnippet: string;
+  rootCause: string;
+  evidence: string;
+  reproductionSteps: string;
+  potentialImpact: string;
+  suggestedFix: string;
+  scanner: string;
+  ruleId: string;
+}
+
+export interface ParsedDependency {
+  name: string;
+  version: string;
+  ecosystem: 'npm' | 'PyPI';
+  manifestPath: string;
+}
+
+export interface ExtractedSymbol {
+  name: string;
+  kind: 'function' | 'class' | 'export' | 'route';
+  filePath: string;
+  line: number;
+}
+
+interface StaticRule {
+  id: string;
+  title: string;
+  category: FindingCategory;
+  severity: FindingSeverity;
+  confidence: number;
+  extensions: string[];
+  pattern: RegExp;
+  description: string;
+  rootCause: string;
+  potentialImpact: string;
+  suggestedFix: string;
+}
+
+const STATIC_RULES: StaticRule[] = [
+  {
+    id: 'sec-eval-execution',
+    title: 'Dynamic code execution via eval or Function constructor',
+    category: 'security',
+    severity: 'critical',
+    confidence: 0.92,
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.py'],
+    pattern: /\b(?:eval|new\s+Function)\s*\(/,
+    description: 'Code calls eval() or new Function(), which can execute arbitrary code if fed untrusted input.',
+    rootCause: 'Dynamic runtime evaluation bypasses static parsing and executes string input as code.',
+    potentialImpact: 'Arbitrary code execution or cross-site scripting when untrusted values reach the call.',
+    suggestedFix: 'Replace eval()/Function() with structured parsing (JSON.parse) or an explicit lookup map.',
+  },
+  {
+    id: 'sec-dangerously-set-html',
+    title: 'Unescaped HTML injection sink in React component',
+    category: 'security',
+    severity: 'high',
+    confidence: 0.86,
+    extensions: ['.jsx', '.tsx', '.js', '.ts'],
+    pattern: /dangerouslySetInnerHTML\s*=/,
+    description: 'Component renders raw HTML through dangerouslySetInnerHTML.',
+    rootCause: 'Bypassing React text escaping exposes rendered output to script injection if unsanitized.',
+    potentialImpact: 'Cross-site scripting (XSS) if user-controlled or external HTML is passed without sanitization.',
+    suggestedFix: 'Render plain text or sanitize markup with a well-tested sanitizer (e.g., DOMPurify) before insertion.',
+  },
+  {
+    id: 'sec-dom-innerhtml',
+    title: 'Direct DOM innerHTML / outerHTML assignment',
+    category: 'security',
+    severity: 'high',
+    confidence: 0.82,
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.html'],
+    pattern: /\.(?:innerHTML|outerHTML)\s*=\s*(?!['"]['"])/,
+    description: 'Code assigns non-empty markup directly to innerHTML or outerHTML.',
+    rootCause: 'Direct HTML DOM mutation skips escaping and executes inline scripts or event handlers.',
+    potentialImpact: 'Potential DOM-based XSS if any interpolated value originates outside trusted constants.',
+    suggestedFix: 'Use textContent, createElement/appendChild, or sanitize the HTML strictly prior to assignment.',
+  },
+  {
+    id: 'sec-shell-exec',
+    title: 'Shell command execution pattern detected',
+    category: 'security',
+    severity: 'high',
+    confidence: 0.78,
+    extensions: ['.js', '.ts', '.mjs', '.cjs', '.py'],
+    pattern: /\b(?:execSync|child_process\.exec|subprocess\.(?:Popen|run|call)\([^)]*shell\s*=\s*True|os\.system\s*\()/,
+    description: 'Code invokes a shell command interpreter directly.',
+    rootCause: 'Invoking a shell parses metacharacters; interpolated input can alter command structure.',
+    potentialImpact: 'Command injection if untrusted parameters or file names are included in the command string.',
+    suggestedFix: 'Use argument arrays without a shell (execFile/spawn with shell: false, subprocess.run with list args).',
+  },
+  {
+    id: 'sec-hardcoded-secret',
+    title: 'Potential hardcoded credential or API token',
+    category: 'security',
+    severity: 'critical',
+    confidence: 0.85,
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.py', '.go', '.rb', '.java', '.env', '.yaml', '.yml', '.json'],
+    pattern: /\b(?:ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{25,}|sk-[A-Za-z0-9\-_]{20,}|hf_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)\b/,
+    description: 'A token or private key matching a known credential format appears directly in source control (value redacted).',
+    rootCause: 'Credentials were committed in plain text instead of injected from environment or secret management.',
+    potentialImpact: 'Unauthorized account or API access if the repository is public or accessible to third parties.',
+    suggestedFix: 'Revoke and rotate the credential immediately, remove it from git history, and read from environment variables.',
+  },
+  {
+    id: 'sec-cors-wildcard',
+    title: 'Wildcard CORS origin header configured',
+    category: 'api',
+    severity: 'medium',
+    confidence: 0.75,
+    extensions: ['.js', '.ts', '.py', '.go', '.json'],
+    pattern: /Access-Control-Allow-Origin['"]?\s*[:=]\s*['"]\*['"]/,
+    description: 'HTTP response allows requests from any origin (*).',
+    rootCause: 'Using a wildcard origin removes browser origin isolation for the endpoint.',
+    potentialImpact: 'Any third-party website can read responses from unauthenticated or public-credential endpoints.',
+    suggestedFix: 'Restrict Access-Control-Allow-Origin to an explicit allowlist of trusted origins.',
+  },
+  {
+    id: 'sec-sql-interp',
+    title: 'Potential SQL query string interpolation',
+    category: 'database',
+    severity: 'high',
+    confidence: 0.74,
+    extensions: ['.js', '.ts', '.py', '.go'],
+    pattern: /(?:SELECT|INSERT|UPDATE|DELETE)\s+[^;\n]*(?:\$\{|%\s*\(|\.format\()/i,
+    description: 'SQL query appears to interpolate dynamic values directly into the query string.',
+    rootCause: 'Building SQL statements via string interpolation mixes executable syntax with untrusted data.',
+    potentialImpact: 'SQL injection allowing unauthorized data reads, modification, or deletion.',
+    suggestedFix: 'Use parameterized queries or prepared statements with bound parameters.',
+  },
+  {
+    id: 'sec-insecure-http',
+    title: 'Unencrypted HTTP endpoint referenced in source code',
+    category: 'security',
+    severity: 'low',
+    confidence: 0.65,
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.py', '.go', '.yaml', '.yml'],
+    pattern: /['"]http:\/\/(?!localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|schemas\.|www\.w3\.org|example\.com)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+    description: 'Source references a remote external URL over plain HTTP instead of HTTPS.',
+    rootCause: 'Missing TLS scheme allows unencrypted transport and potential downgrade attacks.',
+    potentialImpact: 'Traffic interception or tampering on untrusted networks.',
+    suggestedFix: 'Switch the endpoint to https:// if supported by the remote service.',
+  },
+  {
+    id: 'bug-empty-catch',
+    title: 'Empty catch block silently swallows errors',
+    category: 'bug',
+    severity: 'medium',
+    confidence: 0.8,
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.java', '.go'],
+    pattern: /catch\s*(?:\([^)]*\))?\s*\{\s*\}/,
+    description: 'An exception handler catches an error and performs no logging, fallback, or rethrow.',
+    rootCause: 'Silenced exceptions hide failures and leave application state potentially inconsistent.',
+    potentialImpact: 'Silent runtime bugs become difficult to diagnose and may corrupt user workflows.',
+    suggestedFix: 'Log the error safely, surface a user-friendly fallback state, or rethrow when recovery is unsafe.',
+  },
+  {
+    id: 'bug-python-bare-except',
+    title: 'Bare except clause catches system-exiting exceptions',
+    category: 'bug',
+    severity: 'medium',
+    confidence: 0.84,
+    extensions: ['.py'],
+    pattern: /^\s*except\s*:\s*$/,
+    description: 'Python bare except: catches KeyboardInterrupt, SystemExit, and unexpected errors indiscriminately.',
+    rootCause: 'Omitting an exception type prevents proper propagation of runtime interruptions.',
+    potentialImpact: 'Masks real defects and can prevent clean process termination.',
+    suggestedFix: 'Catch specific exception classes (e.g., ValueError, OSError) or at minimum Exception with logging.',
+  },
+  {
+    id: 'cfg-docker-latest',
+    title: 'Dockerfile uses unpinned :latest base image tag',
+    category: 'config',
+    severity: 'low',
+    confidence: 0.9,
+    extensions: ['dockerfile'],
+    pattern: /^\s*FROM\s+[a-zA-Z0-9._/-]+:latest\b/i,
+    description: 'Dockerfile bases the image on a mutable :latest tag.',
+    rootCause: 'Unpinned tags change silently over time when upstream maintainers push new releases.',
+    potentialImpact: 'Non-reproducible builds and unexpected breaking changes in CI or production.',
+    suggestedFix: 'Pin the base image to an explicit version tag or immutable SHA-256 digest.',
+  },
+  {
+    id: 'cfg-docker-root',
+    title: 'Container runs without an explicit non-root USER instruction',
+    category: 'config',
+    severity: 'medium',
+    confidence: 0.72,
+    extensions: ['dockerfile'],
+    pattern: /^\s*FROM\s+/i,
+    description: 'Handled in Dockerfile whole-file check below.',
+    rootCause: 'Default Docker runtime runs as UID 0.',
+    potentialImpact: 'Higher blast radius if an application vulnerability leads to container compromise.',
+    suggestedFix: 'Add a dedicated non-root user and switch to it using USER before CMD/ENTRYPOINT.',
+  },
+  {
+    id: 'fe-target-blank-opener',
+    title: 'External link with target="_blank" missing rel="noopener noreferrer"',
+    category: 'frontend',
+    severity: 'low',
+    confidence: 0.76,
+    extensions: ['.jsx', '.tsx', '.html'],
+    pattern: /target=["']_blank["'](?![^>]*rel=["'][^"']*noopener)/,
+    description: 'Link opens a new browsing context without rel="noopener".',
+    rootCause: 'Explicit rel attribute was omitted on an external anchor tag.',
+    potentialImpact: 'Legacy browsers allow reverse tabnabbing via window.opener and leak referrer metadata.',
+    suggestedFix: 'Add rel="noopener noreferrer" to links that use target="_blank".',
+  },
+];
+
+function fileMatchesExtensions(filePath: string, extensions: string[]): boolean {
+  const lower = filePath.toLowerCase();
+  const baseName = lower.split('/').pop() || lower;
+  return extensions.some((ext) => {
+    if (ext === 'dockerfile') return baseName === 'dockerfile' || baseName.startsWith('dockerfile.');
+    return lower.endsWith(ext);
+  });
+}
+
+function getSnippet(lines: string[], lineIndex: number, radius = 3): string {
+  const start = Math.max(0, lineIndex - radius);
+  const end = Math.min(lines.length, lineIndex + radius + 1);
+  const raw = lines
+    .slice(start, end)
+    .map((line, idx) => `${start + idx + 1}: ${line}`)
+    .join('\n');
+  return redactSecrets(raw).slice(0, 2800);
+}
+
+/**
+ * Runs deterministic static analysis rules against a real repository file.
+ * Secret values are always redacted before returning snippets or evidence.
+ */
+export function scanFileContent(filePath: string, content: string): ScannedFindingDraft[] {
+  const findings: ScannedFindingDraft[] = [];
+  const lines = content.split(/\r?\n/);
+  const lowerBase = (filePath.split('/').pop() || '').toLowerCase();
+
+  // Whole-file Dockerfile non-root USER check
+  if (lowerBase === 'dockerfile' || lowerBase.startsWith('dockerfile.')) {
+    if (/^\s*FROM\s+/im.test(content) && !/^\s*USER\s+(?!root\b)\S+/im.test(content)) {
+      const fromLineIdx = lines.findIndex((l) => /^\s*FROM\s+/i.test(l));
+      findings.push({
+        title: 'Container runs without an explicit non-root USER instruction',
+        category: 'config',
+        severity: 'medium',
+        confidence: 0.78,
+        filePath,
+        lineStart: Math.max(1, fromLineIdx + 1),
+        lineEnd: Math.max(1, fromLineIdx + 1),
+        description: 'No non-root USER directive was found in this Dockerfile, so processes default to root.',
+        codeSnippet: getSnippet(lines, Math.max(0, fromLineIdx), 2),
+        rootCause: 'Docker defaults the container runtime user to root unless overridden.',
+        evidence: `Checked ${lines.length} lines in ${filePath}; found FROM without a subsequent non-root USER instruction.`,
+        reproductionSteps: `Inspect ${filePath} for a USER directive specifying a non-root UID or username.`,
+        potentialImpact: 'Increased privilege exposure if a process inside the container is compromised.',
+        suggestedFix: 'Create an unprivileged user (e.g., USER node or adduser) and switch to it before CMD/ENTRYPOINT.',
+        scanner: 'static-config-scanner',
+        ruleId: 'cfg-docker-root',
+      });
+    }
+  }
+
+  for (const rule of STATIC_RULES) {
+    if (rule.id === 'cfg-docker-root') continue;
+    if (!fileMatchesExtensions(filePath, rule.extensions)) continue;
+
+    let matchesInFile = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (matchesInFile >= 2) break; // avoid flooding a single file with duplicate rule hits
+      const line = lines[i];
+      if (line.length > 500) continue; // skip minified single lines
+      const trimmed = line.trim();
+      // Skip single-line comments unless scanning for hardcoded secrets
+      if (
+        rule.id !== 'sec-hardcoded-secret' &&
+        (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith('#'))
+      ) {
+        continue;
+      }
+
+      if (rule.pattern.test(line)) {
+        matchesInFile++;
+        const safeLine = redactSecrets(trimmed).slice(0, 220);
+        findings.push({
+          title: rule.title,
+          category: rule.category,
+          severity: rule.severity,
+          confidence: rule.confidence,
+          filePath,
+          lineStart: i + 1,
+          lineEnd: i + 1,
+          description: rule.description,
+          codeSnippet: getSnippet(lines, i, 3),
+          rootCause: rule.rootCause,
+          evidence: `Rule ${rule.id} matched line ${i + 1}: ${safeLine}`,
+          reproductionSteps: `Open ${filePath} at line ${i + 1} and review how external or untrusted inputs interact with this statement.`,
+          potentialImpact: rule.potentialImpact,
+          suggestedFix: rule.suggestedFix,
+          scanner: 'static-rule-scanner',
+          ruleId: rule.id,
+        });
+      }
+    }
+  }
+
+  return findings;
+}
+
+/**
+ * Checks real repository file paths for missing standard documentation and hygiene files.
+ */
+export function scanRepoHygiene(paths: string[]): ScannedFindingDraft[] {
+  const findings: ScannedFindingDraft[] = [];
+  const lower = new Set(paths.map((p) => p.toLowerCase()));
+
+  if (!lower.has('readme.md') && !lower.has('readme')) {
+    findings.push({
+      title: 'Missing root README.md documentation',
+      category: 'documentation',
+      severity: 'low',
+      confidence: 1.0,
+      filePath: 'README.md',
+      lineStart: 1,
+      lineEnd: 1,
+      description: 'No README.md was found at the root of the repository.',
+      codeSnippet: '',
+      rootCause: 'Repository root lacks an entry documentation file explaining setup and usage.',
+      evidence: `Checked ${paths.length} repository file paths; root README.md is absent.`,
+      reproductionSteps: 'List files at the repository root branch.',
+      potentialImpact: 'Contributors and users lack setup, architecture, and usage instructions.',
+      suggestedFix: 'Add a root README.md covering overview, installation, usage, and tests.',
+      scanner: 'doc-hygiene-scanner',
+      ruleId: 'doc-missing-readme',
+    });
+  }
+
+  if (!lower.has('license') && !lower.has('license.md') && !lower.has('license.txt')) {
+    findings.push({
+      title: 'Missing repository LICENSE file',
+      category: 'documentation',
+      severity: 'informational',
+      confidence: 1.0,
+      filePath: 'LICENSE',
+      lineStart: 1,
+      lineEnd: 1,
+      description: 'No standard LICENSE file was detected at the repository root.',
+      codeSnippet: '',
+      rootCause: 'An explicit open-source or proprietary license file has not been added.',
+      evidence: `Checked ${paths.length} repository file paths; LICENSE is absent.`,
+      reproductionSteps: 'Inspect root repository files for LICENSE.',
+      potentialImpact: 'External contributors cannot determine reuse and contribution terms.',
+      suggestedFix: 'Add a LICENSE file matching the intended distribution terms.',
+      scanner: 'doc-hygiene-scanner',
+      ruleId: 'doc-missing-license',
+    });
+  }
+
+  const hasTests = paths.some((p) =>
+    /(?:^|\/)(?:__tests__|tests?|spec)(?:\/|$)|\.(?:test|spec)\.[jt]sx?$|^test_.*\.py$|_test\.go$/i.test(p)
+  );
+  if (!hasTests && paths.length >= 5) {
+    findings.push({
+      title: 'No automated test files detected in repository',
+      category: 'testing',
+      severity: 'medium',
+      confidence: 0.9,
+      filePath: paths[0] || '.',
+      lineStart: 1,
+      lineEnd: 1,
+      description: 'Automated scan did not locate standard test directories or *.test.* / test_*.py / *_test.go files.',
+      codeSnippet: '',
+      rootCause: 'No recognized automated test suite structure is present in the scanned branch.',
+      evidence: `Inspected ${paths.length} paths against standard test directory and filename conventions.`,
+      reproductionSteps: 'Search the repository tree for test/, __tests__/, *.spec.*, or test_*.py files.',
+      potentialImpact: 'Code changes and patches cannot be validated automatically against regressions.',
+      suggestedFix: 'Add unit and integration tests for critical workflows using the project native test runner.',
+      scanner: 'test-discovery-scanner',
+      ruleId: 'test-missing-suite',
+    });
+  }
+
+  return findings;
+}
+
+/**
+ * Parses pinned or semver dependency versions from real package.json content.
+ */
+export function parsePackageJsonDeps(content: string, manifestPath: string): ParsedDependency[] {
+  try {
+    const parsed = JSON.parse(content) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const deps: ParsedDependency[] = [];
+    const merged = { ...(parsed.dependencies || {}), ...(parsed.devDependencies || {}) };
+    for (const [name, rawVer] of Object.entries(merged)) {
+      if (typeof rawVer !== 'string') continue;
+      // Extract clean semver version for OSV lookup (e.g. "^1.2.3" -> "1.2.3")
+      const match = rawVer.match(/(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)/);
+      if (match) {
+        deps.push({ name, version: match[1], ecosystem: 'npm', manifestPath });
+      }
+    }
+    return deps;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Parses pinned dependencies from real Python requirements.txt content.
+ */
+export function parseRequirementsTxtDeps(content: string, manifestPath: string): ParsedDependency[] {
+  const deps: ParsedDependency[] = [];
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.split('#')[0].trim();
+    if (!line || line.startsWith('-')) continue;
+    const match = line.match(/^([A-Za-z0-9._-]+)\s*==\s*([0-9][A-Za-z0-9._-]*)/);
+    if (match) {
+      deps.push({ name: match[1], version: match[2], ecosystem: 'PyPI', manifestPath });
+    }
+  }
+  return deps;
+}
+
+/**
+ * Extracts basic code symbols (functions, classes, exported declarations, route handlers).
+ */
+export function extractSymbols(filePath: string, content: string): ExtractedSymbol[] {
+  const symbols: ExtractedSymbol[] = [];
+  const lines = content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const fnMatch = line.match(/^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)/);
+    if (fnMatch) {
+      symbols.push({ name: fnMatch[1], kind: 'function', filePath, line: i + 1 });
+      continue;
+    }
+    const clsMatch = line.match(/^\s*(?:export\s+)?(?:default\s+)?class\s+([A-Za-z0-9_]+)/);
+    if (clsMatch) {
+      symbols.push({ name: clsMatch[1], kind: 'class', filePath, line: i + 1 });
+      continue;
+    }
+    const pyDefMatch = line.match(/^\s*(?:async\s+)?def\s+([A-Za-z0-9_]+)\s*\(/);
+    if (pyDefMatch) {
+      symbols.push({ name: pyDefMatch[1], kind: 'function', filePath, line: i + 1 });
+      continue;
+    }
+    const routeMatch = line.match(/export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\b/);
+    if (routeMatch) {
+      symbols.push({ name: `${routeMatch[1]} handler`, kind: 'route', filePath, line: i + 1 });
+    }
+  }
+  return symbols.slice(0, 60);
+}
+
+/**
+ * Deduplicates findings sharing the same ruleId, filePath, and lineStart.
+ */
+export function deduplicateFindings(items: ScannedFindingDraft[]): ScannedFindingDraft[] {
+  const seen = new Set<string>();
+  const result: ScannedFindingDraft[] = [];
+  for (const item of items) {
+    const key = `${item.ruleId}::${item.filePath}::${item.lineStart}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+  return result;
+}
+
+export interface ApiRouteEntry {
+  method: string;
+  path: string;
+  filePath: string;
+  line: number;
+}
+
+export interface DatabaseModelEntry {
+  name: string;
+  orm: string;
+  filePath: string;
+  line: number;
+}
+
+/**
+ * Extracts real module imports from JS/TS and Python source files.
+ */
+export function extractImports(filePath: string, content: string): string[] {
+  const lower = filePath.toLowerCase();
+  const imports = new Set<string>();
+
+  if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(lower)) {
+    const esm = /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"\n]+)['"]/g;
+    let m: RegExpExecArray | null;
+    while ((m = esm.exec(content)) !== null) {
+      if (m[1]) imports.add(m[1]);
+    }
+    const cjs = /\brequire\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g;
+    while ((m = cjs.exec(content)) !== null) {
+      if (m[1]) imports.add(m[1]);
+    }
+  } else if (lower.endsWith('.py')) {
+    for (const line of content.split(/\r?\n/)) {
+      const fromMatch = line.match(/^\s*from\s+([A-Za-z0-9_.-]+)\s+import\b/);
+      if (fromMatch) {
+        imports.add(fromMatch[1]);
+        continue;
+      }
+      const impMatch = line.match(/^\s*import\s+([A-Za-z0-9_.,\s]+)/);
+      if (impMatch) {
+        for (const part of impMatch[1].split(',')) {
+          const pkg = part.trim().split(/\s+as\s+/)[0].trim();
+          if (pkg) imports.add(pkg);
+        }
+      }
+    }
+  }
+
+  return Array.from(imports).slice(0, 80);
+}
+
+/**
+ * Detects real HTTP/API route definitions from repository paths and fetched file content.
+ */
+export function detectApiRoutes(filePath: string, content: string): ApiRouteEntry[] {
+  const routes: ApiRouteEntry[] = [];
+  const lower = filePath.toLowerCase();
+  const lines = content.split(/\r?\n/);
+
+  // Next.js App Router API routes
+  const appApiMatch = filePath.match(/(?:^|\/)app\/api\/(.+)\/route\.[jt]sx?$/i);
+  if (appApiMatch) {
+    const endpoint = `/api/${appApiMatch[1]}`;
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\b/);
+      if (m) routes.push({ method: m[1], path: endpoint, filePath, line: i + 1 });
+    }
+  }
+
+  // Next.js Pages Router API routes
+  const pagesApiMatch = filePath.match(/(?:^|\/)pages\/api\/(.+)\.[jt]sx?$/i);
+  if (pagesApiMatch) {
+    routes.push({ method: 'ANY', path: `/api/${pagesApiMatch[1].replace(/\/index$/i, '')}`, filePath, line: 1 });
+  }
+
+  // Express / Fastify / Hono style route handlers
+  if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(lower)) {
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/\b(?:app|router|server)\.(get|post|put|patch|delete)\s*\(\s*['"]([^'"]+)['"]/i);
+      if (m) routes.push({ method: m[1].toUpperCase(), path: m[2], filePath, line: i + 1 });
+    }
+  }
+
+  // FastAPI / Flask decorators
+  if (lower.endsWith('.py')) {
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/@(?:app|router|bp)\.(get|post|put|patch|delete|route)\s*\(\s*['"]([^'"]+)['"]/i);
+      if (m) routes.push({ method: m[1].toUpperCase(), path: m[2], filePath, line: i + 1 });
+    }
+  }
+
+  return routes.slice(0, 40);
+}
+
+/**
+ * Detects real database table/model declarations (Prisma, SQL, Drizzle, SQLAlchemy, Mongoose).
+ */
+export function detectDatabaseModels(filePath: string, content: string): DatabaseModelEntry[] {
+  const models: DatabaseModelEntry[] = [];
+  const lower = filePath.toLowerCase();
+  const lines = content.split(/\r?\n/);
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (lower.endsWith('.prisma')) {
+      const m = line.match(/^\s*model\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/);
+      if (m) models.push({ name: m[1], orm: 'Prisma', filePath, line: i + 1 });
+      continue;
+    }
+    if (lower.endsWith('.sql')) {
+      const m = line.match(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"']?([A-Za-z_][A-Za-z0-9_.]*)[`"']?/i);
+      if (m) models.push({ name: m[1], orm: 'SQL', filePath, line: i + 1 });
+      continue;
+    }
+    if (lower.endsWith('.py')) {
+      const m = line.match(/^\s*class\s+([A-Za-z_][A-Za-z0-9_]*)\s*\([^)]*(?:Base|Model|SQLModel)[^)]*\)/);
+      if (m) models.push({ name: m[1], orm: 'SQLAlchemy/ORM', filePath, line: i + 1 });
+      continue;
+    }
+    if (/\.(?:ts|js|mjs|cjs)$/.test(lower)) {
+      const drizzle = line.match(/(?:pgTable|mysqlTable|sqliteTable)\s*\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]/);
+      if (drizzle) {
+        models.push({ name: drizzle[1], orm: 'Drizzle', filePath, line: i + 1 });
+        continue;
+      }
+      const mongoose = line.match(/mongoose\.model\s*(?:<[^>]+>)?\s*\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]/);
+      if (mongoose) models.push({ name: mongoose[1], orm: 'Mongoose', filePath, line: i + 1 });
+    }
+  }
+
+  return models.slice(0, 40);
+}
+
+/**
+ * Lists real automated test file paths present in a repository tree.
+ */
+export function discoverTestFiles(paths: string[]): string[] {
+  return paths
+    .filter((p) =>
+      /(?:^|\/)(?:__tests__|tests?|spec)(?:\/|$)|\.(?:test|spec)\.[jt]sx?$|(?:^|\/)test_.*\.py$|_test\.go$/i.test(p)
+    )
+    .slice(0, 60);
+}
