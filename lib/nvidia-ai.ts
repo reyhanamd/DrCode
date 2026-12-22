@@ -1,3 +1,5 @@
+import { isGeminiConfigured, runDrCodeAi } from './drcode-ai';
+
 export const NVIDIA_NIM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 
 // Verified live fast models on https://integrate.api.nvidia.com/v1/models (Dec 2026)
@@ -261,7 +263,21 @@ export async function callNvidiaChatCompletion(params: {
   maxTokens?: number;
   jsonMode?: boolean;
   timeoutMs?: number;
+  responseSchema?: Record<string, unknown>;
+  speed?: 'coding' | 'fast' | 'lite';
 }): Promise<{ text: string; model: string }> {
+  // Primary managed server AI engine via GEMINI_API_KEY
+  if (!params.apiKey?.trim() && isGeminiConfigured()) {
+    return runDrCodeAi({
+      systemInstruction: params.systemInstruction,
+      userPrompt: params.userPrompt,
+      speed: params.speed ?? 'fast',
+      jsonMode: Boolean(params.jsonMode),
+      responseSchema: params.responseSchema,
+      timeoutMs: params.timeoutMs ?? 25000,
+    });
+  }
+
   const apiKey = params.apiKey?.trim() || getNvidiaApiKeyFromEnv();
   const primaryModel = sanitizeModelId(params.model, NVIDIA_REPAIR_MODEL);
   const secondaryModel = sanitizeModelId(

@@ -97,16 +97,49 @@ export function applyTargetedEdits(
     // Normalized LF fallback in case the file uses CRLF or model omitted \r
     const lfContent = content.replace(/\r\n/g, '\n');
     const lfSearch = edit.search.replace(/\r\n/g, '\n');
+    const lfReplace = edit.replace.replace(/\r\n/g, '\n');
     const lfIdx = lfContent.indexOf(lfSearch);
-    if (lfIdx !== -1 && lfSearch !== edit.replace.replace(/\r\n/g, '\n')) {
+    if (lfIdx !== -1 && lfSearch !== lfReplace) {
       const updatedLf =
         lfContent.slice(0, lfIdx) +
-        edit.replace.replace(/\r\n/g, '\n') +
+        lfReplace +
         lfContent.slice(lfIdx + lfSearch.length);
       content = originalContent.includes('\r\n')
         ? updatedLf.replace(/\n/g, '\r\n')
         : updatedLf;
       appliedCount++;
+      continue;
+    }
+
+    // Line-trimmed block match fallback for minor leading-whitespace differences
+    const contentLines = lfContent.split('\n');
+    const searchLines = lfSearch.split('\n');
+    while (searchLines.length > 1 && searchLines[0].trim() === '') searchLines.shift();
+    while (searchLines.length > 1 && searchLines[searchLines.length - 1].trim() === '') searchLines.pop();
+    if (searchLines.length >= 1 && searchLines.some((l) => l.trim().length > 0)) {
+      let matchedAt = -1;
+      for (let i = 0; i <= contentLines.length - searchLines.length; i++) {
+        let allMatch = true;
+        for (let j = 0; j < searchLines.length; j++) {
+          if (contentLines[i + j].trim() !== searchLines[j].trim()) {
+            allMatch = false;
+            break;
+          }
+        }
+        if (allMatch) {
+          matchedAt = i;
+          break;
+        }
+      }
+      if (matchedAt !== -1) {
+        const replacementLines = lfReplace.split('\n');
+        contentLines.splice(matchedAt, searchLines.length, ...replacementLines);
+        const updatedLf = contentLines.join('\n');
+        content = originalContent.includes('\r\n')
+          ? updatedLf.replace(/\n/g, '\r\n')
+          : updatedLf;
+        appliedCount++;
+      }
     }
   }
 

@@ -31,6 +31,7 @@ import {
   sanitizeSearchQuery,
   sanitizeTopicSlug,
 } from './github-trending';
+import { scanFileContent, scanRepoHygiene } from './scanner';
 
 test('parseGitHubUrl accepts valid URLs and shorthand and rejects unsafe hosts', () => {
   const fromUrl = parseGitHubUrl('https://github.com/vercel/next.js/');
@@ -230,4 +231,31 @@ test('github-trending helpers sanitize inputs, build search queries, normalize r
   assert.equal(formatCompactNumber(15200), '15.2k');
   assert.equal(formatCompactNumber(1500000), '1.5m');
   assert.equal(formatCompactNumber(420), '420');
+});
+
+test('applyTargetedEdits supports whitespace-trimmed fallback matching', () => {
+  const original = 'export function demo() {\r\n    const x = unsafeCall();\r\n    return x;\r\n}\r\n';
+  const edited = applyTargetedEdits(original, [
+    { search: '  const x = unsafeCall();', replace: '    const x = safeCall();' },
+  ]);
+  assert.equal(edited.appliedCount, 1);
+  assert.equal(edited.content.includes('safeCall()'), true);
+});
+
+test('scanner detects critical prototype pollution, async useEffect, and committed .env files', () => {
+  const codeFindings = scanFileContent(
+    'src/app/widget.tsx',
+    [
+      "target.__proto__.isAdmin = true;",
+      "useEffect(async () => {",
+      "  await fetch('/api/me');",
+      "}, []);",
+    ].join('\n')
+  );
+  const ruleIds = codeFindings.map((f) => f.ruleId);
+  assert.equal(ruleIds.includes('sec-prototype-pollution'), true);
+  assert.equal(ruleIds.includes('bug-react-async-effect'), true);
+
+  const hygiene = scanRepoHygiene(['.env', 'src/index.ts']);
+  assert.equal(hygiene.some((f) => f.ruleId === 'sec-committed-env' && f.severity === 'critical'), true);
 });

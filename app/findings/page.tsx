@@ -1,13 +1,18 @@
 'use client';
 
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Search } from 'lucide-react';
 import { WorkspaceShell } from '@/components/shell/workspace-shell';
 import { useApp } from '@/components/providers/app-providers';
-import { listFindings, logActivity, updateFinding } from '@/lib/firestore-data';
-import type { FindingRecord, FindingStatus } from '@/lib/types';
+import {
+  listContributions,
+  listFindings,
+  logActivity,
+  updateFinding,
+} from '@/lib/firestore-data';
+import type { ContributionRecord, FindingRecord, FindingStatus } from '@/lib/types';
 
 const SEVERITY_RANK: Record<string, number> = {
   critical: 5,
@@ -22,6 +27,7 @@ function FindingsContent() {
   const { user, repositories } = useApp();
 
   const [findings, setFindings] = useState<FindingRecord[]>([]);
+  const [contributions, setContributions] = useState<ContributionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,12 +44,83 @@ function FindingsContent() {
   useEffect(() => {
     if (!uid) return;
     let active = true;
-    listFindings(uid)
-      .then((rows) => { if (active) setFindings(rows); })
-      .catch((err) => { if (active) setError(err instanceof Error ? err.message : 'Failed to load findings.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    Promise.all([listFindings(uid), listContributions(uid)])
+      .then(([findingRows, contribRows]) => {
+        if (!active) return;
+        setFindings(findingRows);
+        setContributions(contribRows);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load findings.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [uid]);
+
+  const submittedStats = useMemo(() => {
+    const repoCountMap = new Map<string, number>();
+    const repoNameCountMap = new Map<string, number>();
+    const findingContribMap = new Map<string, ContributionRecord>();
+
+    for (const c of contributions) {
+      if (c.status !== 'submitted') continue;
+      if (c.repoId) {
+        repoCountMap.set(c.repoId, (repoCountMap.get(c.repoId) || 0) + 1);
+      }
+      if (c.repoFullName) {
+        const key = c.repoFullName.toLowerCase();
+        repoNameCountMap.set(key, (repoNameCountMap.get(key) || 0) + 1);
+      }
+      if (c.findingId && !findingContribMap.has(c.findingId)) {
+        findingContribMap.set(c.findingId, c);
+      }
+    }
+
+    for (const f of findings) {
+      if (f.status !== 'submitted') continue;
+      if (f.repoId && !repoCountMap.has(f.repoId)) {
+        repoCountMap.set(f.repoId, 1);
+      }
+      if (f.repoFullName) {
+        const key = f.repoFullName.toLowerCase();
+        if (!repoNameCountMap.has(key)) {
+          repoNameCountMap.set(key, 1);
+        }
+      }
+    }
+
+    return { repoCountMap, repoNameCountMap, findingContribMap };
+  }, [contributions, findings]);
+
+  const getSubmittedCountForRepo = useCallback(
+    (repoId?: string, repoFullName?: string): number => {
+      const byId = repoId ? submittedStats.repoCountMap.get(repoId) || 0 : 0;
+      const byName = repoFullName
+        ? submittedStats.repoNameCountMap.get(repoFullName.toLowerCase()) || 0
+        : 0;
+      return Math.max(byId, byName);
+    },
+    [submittedStats]
+  );
+
+  const repoSummaryRows = useMemo(() => {
+    const map = new Map<string, { repoId: string; fullName: string; total: number; submittedPrs: number }>();
+    for (const f of findings) {
+      const existing = map.get(f.repoId) || {
+        repoId: f.repoId,
+        fullName: f.repoFullName,
+        total: 0,
+        submittedPrs: getSubmittedCountForRepo(f.repoId, f.repoFullName),
+      };
+      existing.total += 1;
+      map.set(f.repoId, existing);
+    }
+    return Array.from(map.values()).sort((a, b) => b.submittedPrs - a.submittedPrs || b.total - a.total);
+  }, [findings, getSubmittedCountForRepo]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -51,7 +128,11 @@ function FindingsContent() {
       .filter((f) => {
         if (severityFilter !== 'all' && f.severity !== severityFilter) return false;
         if (categoryFilter !== 'all' && f.category !== categoryFilter) return false;
-        if (statusFilter !== 'all' && f.status !== statusFilter) return false;
+        if (statusFilter === 'repo_submitted') {
+          if (getSubmittedCountForRepo(f.repoId, f.repoFullName) === 0) return false;
+        } else if (statusFilter !== 'all' && f.status !== statusFilter) {
+          return false;
+        }
         if (repoFilter !== 'all' && f.repoId !== repoFilter) return false;
         if (q) {
           const hay = `${f.title} ${f.filePath} ${f.description} ${f.scanner} ${f.repoFullName}`.toLowerCase();
@@ -67,9 +148,9 @@ function FindingsContent() {
         }
         if (sortBy === 'confidence') return b.confidence - a.confidence;
         if (sortBy === 'path') return a.filePath.localeCompare(b.filePath);
-        return 0; // already sorted by recent
+        return 0;
       });
-  }, [findings, search, severityFilter, categoryFilter, statusFilter, repoFilter, sortBy]);
+  }, [findings, search, severityFilter, categoryFilter, statusFilter, repoFilter, sortBy, getSubmittedCountForRepo]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -119,9 +200,15 @@ function FindingsContent() {
             className="h-9 px-2 bg-transparent border-b border-[#c5cceb] focus:outline-none focus:border-[#6338f5]"
           >
             <option value="all">All repos</option>
-            {repositories.map((r) => (
-              <option key={r.id} value={r.id}>{r.fullName}</option>
-            ))}
+            {repositories.map((r) => {
+              const prCount = getSubmittedCountForRepo(r.id, r.fullName);
+              return (
+                <option key={r.id} value={r.id}>
+                  {r.fullName}
+                  {prCount > 0 ? ` · ✓ Submitted (${prCount})` : ''}
+                </option>
+              );
+            })}
           </select>
 
           <select
@@ -163,10 +250,11 @@ function FindingsContent() {
             className="h-9 px-2 bg-transparent border-b border-[#c5cceb] focus:outline-none focus:border-[#6338f5]"
           >
             <option value="all">All statuses</option>
+            <option value="submitted">PR Sent · Marked</option>
+            <option value="repo_submitted">Repo has submitted PR</option>
             <option value="needs_verification">Needs verification</option>
             <option value="verified">Verified</option>
             <option value="fix_generated">Fix generated</option>
-            <option value="submitted">PR Sent · Marked</option>
             <option value="false_positive">False positive</option>
             <option value="duplicate">Duplicate</option>
           </select>
@@ -184,6 +272,47 @@ function FindingsContent() {
           </select>
         </div>
       </section>
+
+      {/* Open Repo Submission Marker Strip */}
+      {!loading && repoSummaryRows.length > 0 && (
+        <section className="py-3 border-b border-[#dce0f5] flex items-center gap-4 overflow-x-auto text-[12.5px]">
+          <span className="text-[#6f7296] font-semibold shrink-0">Repositories:</span>
+          <button
+            type="button"
+            onClick={() => setRepoFilter('all')}
+            className={`pb-0.5 border-b-2 transition-colors whitespace-nowrap ${
+              repoFilter === 'all'
+                ? 'border-[#6338f5] text-[#4f46e5] font-semibold'
+                : 'border-transparent text-[#565878] hover:text-[#17153b]'
+            }`}
+          >
+            All ({findings.length})
+          </button>
+          {repoSummaryRows.map((row) => {
+            const active = repoFilter === row.repoId;
+            return (
+              <button
+                key={row.repoId}
+                type="button"
+                onClick={() => setRepoFilter(active ? 'all' : row.repoId)}
+                className={`inline-flex items-center gap-1.5 pb-0.5 border-b-2 transition-colors whitespace-nowrap ${
+                  active
+                    ? 'border-[#6338f5] text-[#4f46e5] font-semibold'
+                    : 'border-transparent text-[#353759] hover:text-[#17153b]'
+                }`}
+              >
+                <span className="font-mono">{row.fullName}</span>
+                {row.submittedPrs > 0 && (
+                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Submitted ({row.submittedPrs})</span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </section>
+      )}
 
       {error && (
         <div className="py-3 text-[13.5px] text-red-700 border-b border-red-200">{error}</div>
@@ -239,6 +368,7 @@ function FindingsContent() {
           {findings.length === 0 && (
             <Link
               href="/repositories"
+              prefetch={false}
               className="inline-block px-5 py-2.5 text-[13.5px] font-semibold text-white dc-btn-primary rounded-xl"
             >
               Scan a Repository
@@ -269,61 +399,102 @@ function FindingsContent() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#dce0f5] text-[13.5px]">
-              {filtered.map((f) => (
-                <tr key={f.id} className="hover:bg-white/45 transition-colors">
-                  <td className="py-4 pr-3 align-top">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${f.title}`}
-                      checked={selectedIds.includes(f.id)}
-                      onChange={() => toggleSelect(f.id)}
-                      className="accent-[#6338f5]"
-                    />
-                  </td>
-                  <td className="py-4 pr-4 align-top min-w-[260px]">
-                    <Link
-                      href={`/findings/${f.id}`}
-                      prefetch={false}
-                      className="font-semibold text-[#17153b] hover:text-[#4f46e5] transition-colors block"
+              {filtered.map((f) => {
+                const repoPrCount = getSubmittedCountForRepo(f.repoId, f.repoFullName);
+                const linkedPr = submittedStats.findingContribMap.get(f.id);
+                const isFindingSubmitted = f.status === 'submitted' || Boolean(linkedPr);
+
+                return (
+                  <tr key={f.id} className="hover:bg-white/45 transition-colors">
+                    <td className="py-4 pr-3 align-top">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${f.title}`}
+                        checked={selectedIds.includes(f.id)}
+                        onChange={() => toggleSelect(f.id)}
+                        className="accent-[#6338f5]"
+                      />
+                    </td>
+                    <td className="py-4 pr-4 align-top min-w-[260px]">
+                      <Link
+                        href={`/findings/${f.id}`}
+                        prefetch={false}
+                        className="font-semibold text-[#17153b] hover:text-[#4f46e5] transition-colors block"
+                      >
+                        {f.title}
+                      </Link>
+                      <div className="text-[12px] text-[#6f7296] font-mono mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="truncate max-w-md">
+                          {f.repoFullName} · {f.filePath}:{f.lineStart}
+                        </span>
+                        {repoPrCount > 0 && (
+                          <span className="inline-flex items-center gap-1 font-sans text-[11.5px] font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Repo Submitted ({repoPrCount} PR{repoPrCount === 1 ? '' : 's'})</span>
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td
+                      className={`py-4 pr-4 align-top capitalize font-semibold whitespace-nowrap ${
+                        f.severity === 'critical'
+                          ? 'text-red-700'
+                          : f.severity === 'high'
+                          ? 'text-orange-700'
+                          : f.severity === 'medium'
+                          ? 'text-amber-700'
+                          : 'text-[#565878]'
+                      }`}
                     >
-                      {f.title}
-                    </Link>
-                    <div className="text-[12px] text-[#6f7296] font-mono mt-0.5 truncate max-w-md">
-                      {f.repoFullName} · {f.filePath}:{f.lineStart}
-                    </div>
-                  </td>
-                  <td
-                    className={`py-4 pr-4 align-top capitalize font-semibold whitespace-nowrap ${
-                      f.severity === 'critical'
-                        ? 'text-red-700'
-                        : f.severity === 'high'
-                        ? 'text-orange-700'
-                        : f.severity === 'medium'
-                        ? 'text-amber-700'
-                        : 'text-[#565878]'
-                    }`}
-                  >
-                    {f.severity}
-                  </td>
-                  <td className="py-4 pr-4 align-top capitalize text-[#454768] whitespace-nowrap">
-                    {f.category}
-                  </td>
-                  <td className="py-4 pr-4 align-top whitespace-nowrap">
-                    {f.status === 'submitted' ? (
-                      <span className="font-semibold text-emerald-700">
-                        PR Sent · Marked
-                      </span>
-                    ) : (
-                      <span className="text-[#565878] capitalize">
-                        {f.status.replaceAll('_', ' ')}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-4 align-top text-right tabular-nums text-[#353759] whitespace-nowrap">
-                    {Math.round(f.confidence * 100)}%
-                  </td>
-                </tr>
-              ))}
+                      {f.severity}
+                    </td>
+                    <td className="py-4 pr-4 align-top capitalize text-[#454768] whitespace-nowrap">
+                      {f.category}
+                    </td>
+                    <td className="py-4 pr-4 align-top whitespace-nowrap">
+                      {isFindingSubmitted ? (
+                        <div className="flex flex-col items-start gap-0.5">
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>
+                              PR Sent · Marked{linkedPr?.githubNumber ? ` #${linkedPr.githubNumber}` : ''}
+                            </span>
+                          </span>
+                          {linkedPr && (
+                            <div className="flex items-center gap-2 text-[11.5px]">
+                              <Link
+                                href={`/contributions?selected=${encodeURIComponent(linkedPr.id)}`}
+                                prefetch={false}
+                                className="text-[#4f46e5] font-medium hover:underline"
+                              >
+                                View Saved PR
+                              </Link>
+                              {linkedPr.githubUrl && (
+                                <a
+                                  href={linkedPr.githubUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-emerald-700 hover:underline"
+                                >
+                                  <span>GitHub</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[#565878] capitalize">
+                          {f.status.replaceAll('_', ' ')}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-4 align-top text-right tabular-nums text-[#353759] whitespace-nowrap">
+                      {Math.round(f.confidence * 100)}%
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

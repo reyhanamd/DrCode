@@ -14,7 +14,9 @@ import {
   Wrench,
 } from 'lucide-react';
 import { DiffViewer } from '@/components/common/diff-viewer';
+import { PrCelebration } from '@/components/common/pr-celebration';
 import { useApp } from '@/components/providers/app-providers';
+import { playPartyPopSound, unlockCelebrationAudio } from '@/lib/celebration';
 import { computeContributionHash, computeUnifiedDiff } from '@/lib/diff';
 import { buildSafeBranchName } from '@/lib/github-contribute';
 import {
@@ -82,6 +84,7 @@ export function FixAndPushPanel({
   const [generatingFix, setGeneratingFix] = useState(false);
   const [generatingPr, setGeneratingPr] = useState(false);
   const [pushing, setPushing] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pushResult, setPushResult] = useState<{
     githubUrl?: string;
@@ -255,6 +258,7 @@ export function FixAndPushPanel({
   };
 
   const handleOneTapPush = async () => {
+    unlockCelebrationAudio();
     if (!hasChanges) {
       setError('Make a manual edit or run Fix with AI first so there is a diff to push.');
       return;
@@ -267,6 +271,8 @@ export function FixAndPushPanel({
         commitSha: 'demo1234567890',
         commitUrl: 'https://github.com/demo/repo/commit/demo1234567890',
       });
+      playPartyPopSound();
+      setCelebrating(true);
       return;
     }
     if (!githubConnected) {
@@ -355,6 +361,8 @@ export function FixAndPushPanel({
         commitUrl: data.commitUrl,
         usedFork: data.usedFork,
       });
+      playPartyPopSound();
+      setCelebrating(true);
 
       if (user) {
         try {
@@ -429,6 +437,11 @@ export function FixAndPushPanel({
 
   return (
     <div className="divide-y divide-[#d5dbf2]">
+      <PrCelebration
+        active={celebrating}
+        prNumber={pushResult?.githubNumber}
+        onDone={() => setCelebrating(false)}
+      />
       {/* Finding Brief Header */}
       <section className="pb-7">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
