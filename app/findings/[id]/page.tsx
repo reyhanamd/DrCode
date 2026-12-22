@@ -162,26 +162,37 @@ export default function FindingDetailPage() {
       }
     >
       {loading ? (
-        <div className="dc-card rounded-2xl p-12 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
+        <div className="py-16 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" />
           <span>Loading finding...</span>
         </div>
       ) : error || !finding ? (
-        <div className="dc-card rounded-2xl p-8 text-center">
+        <div className="py-16 text-center">
           <p className="text-[15px] font-semibold text-[#17153b]">
             {error || 'Finding not found.'}
           </p>
         </div>
       ) : (
-        <div className="space-y-6">
-          <section className="dc-card rounded-2xl p-6 space-y-4">
+        <div className="space-y-8">
+          <section className="pb-6 border-b border-[#d5dbf2] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                <span className="px-2.5 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 font-semibold text-indigo-700 uppercase">
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                <span
+                  className={`font-semibold capitalize ${
+                    finding.severity === 'critical'
+                      ? 'text-red-700'
+                      : finding.severity === 'high'
+                      ? 'text-orange-700'
+                      : finding.severity === 'medium'
+                      ? 'text-amber-700'
+                      : 'text-[#4f46e5]'
+                  }`}
+                >
                   {finding.severity}
                 </span>
+                <span className="text-[#9ea3c4]">·</span>
                 <span className="capitalize text-[#565878]">{finding.category}</span>
-                <span>·</span>
+                <span className="text-[#9ea3c4]">·</span>
                 <span className="font-mono text-[#4f46e5]">
                   {finding.filePath}
                   {finding.lineStart > 0 ? `:${finding.lineStart}` : ''}
@@ -193,7 +204,7 @@ export default function FindingDetailPage() {
                   type="button"
                   disabled={investigating}
                   onClick={() => void handleInvestigate()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] text-[12.5px] font-semibold text-[#17153b] hover:border-[#6338f5] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/75 border border-[#d5dbf2] text-[12.5px] font-semibold text-[#17153b] hover:border-[#6338f5] disabled:opacity-50"
                 >
                   {investigating ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -206,7 +217,7 @@ export default function FindingDetailPage() {
                   type="button"
                   disabled={deleting}
                   onClick={() => setConfirmDeleteOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-200 bg-white text-[12.5px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete</span>
@@ -214,10 +225,12 @@ export default function FindingDetailPage() {
               </div>
             </div>
 
-            <p className="text-[14px] text-[#353759] leading-relaxed">{finding.description}</p>
+            <p className="text-[14.5px] text-[#353759] leading-relaxed max-w-4xl">
+              {finding.description}
+            </p>
 
             {finding.rootCause && (
-              <div className="p-4 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] space-y-2 text-[13px]">
+              <div className="pt-4 border-t border-[#dce0f5] space-y-2.5 text-[13.5px] max-w-4xl">
                 <div>
                   <strong className="text-[#17153b]">Root Cause:</strong>{' '}
                   <span className="text-[#454768]">{finding.rootCause}</span>
@@ -239,7 +252,7 @@ export default function FindingDetailPage() {
           </section>
 
           {finding.codeSnippet && (
-            <section className="dc-card rounded-2xl overflow-hidden">
+            <section className="rounded-2xl overflow-hidden border border-[#d5dbf2]">
               <CodeBlock
                 code={finding.codeSnippet}
                 filePath={`${finding.filePath}${finding.lineStart > 0 ? `:${finding.lineStart}` : ''}`}

@@ -72,32 +72,32 @@ function statusBadgeMeta(status: ContributionRecord['status']): {
     case 'submitted':
       return {
         label: 'PR Sent · Marked',
-        classes: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+        classes: 'text-emerald-700',
         marked: true,
       };
     case 'approved':
       return {
         label: 'Approved',
-        classes: 'bg-amber-50 border-amber-200 text-amber-800',
+        classes: 'text-amber-700',
         marked: false,
       };
     case 'prepared':
       return {
         label: 'Prepared Draft',
-        classes: 'bg-indigo-50 border-indigo-200 text-indigo-700',
+        classes: 'text-[#4f46e5]',
         marked: false,
       };
     case 'failed':
       return {
         label: 'Failed',
-        classes: 'bg-red-50 border-red-200 text-red-700',
+        classes: 'text-red-700',
         marked: false,
       };
     case 'rejected':
     default:
       return {
         label: 'Rejected',
-        classes: 'bg-slate-100 border-slate-200 text-slate-600',
+        classes: 'text-slate-600',
         marked: false,
       };
   }
@@ -501,48 +501,48 @@ function ContributionsContent() {
 
   return (
     <WorkspaceShell title="Pull Requests" breadcrumb="All App & GitHub PRs">
-      <div className="space-y-6">
-        {/* Top Metrics */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="dc-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-[12px] font-medium text-[#6f7296]">
+      <div className="space-y-8">
+        {/* Open Hairline-Divided Top Metrics Strip */}
+        <section className="grid grid-cols-1 sm:grid-cols-3 border-y border-[#d5dbf2] divide-y sm:divide-y-0 sm:divide-x divide-[#d5dbf2]">
+          <div className="py-4 px-2 sm:px-5 first:pl-2">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#6f7296]">
+              <GitPullRequest className="w-3.5 h-3.5 text-[#6338f5]" />
               <span>Saved App PRs</span>
-              <GitPullRequest className="w-4 h-4 text-[#6338f5]" />
             </div>
-            <div className="text-[24px] font-bold text-[#17153b] mt-1 tabular-nums">
+            <div className="text-[28px] font-bold tracking-tight text-[#17153b] mt-1 tabular-nums">
               {totalAppPrCount}
             </div>
           </div>
-          <div className="dc-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-[12px] font-medium text-[#6f7296]">
+          <div className="py-4 px-2 sm:px-5">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#6f7296]">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
               <span>Marked PRs Sent</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             </div>
-            <div className="text-[24px] font-bold text-[#17153b] mt-1 tabular-nums">
+            <div className="text-[28px] font-bold tracking-tight text-[#17153b] mt-1 tabular-nums">
               {submittedCount}
             </div>
           </div>
-          <div className="dc-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-[12px] font-medium text-[#6f7296]">
+          <div className="py-4 px-2 sm:px-5">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#6f7296]">
+              <GitMerge className="w-3.5 h-3.5 text-[#6338f5]" />
               <span>GitHub PRs Found</span>
-              <GitMerge className="w-4 h-4 text-[#6338f5]" />
             </div>
-            <div className="text-[24px] font-bold text-[#17153b] mt-1 tabular-nums">
+            <div className="text-[28px] font-bold tracking-tight text-[#17153b] mt-1 tabular-nums">
               {githubPulls.length}
             </div>
           </div>
         </section>
 
-        {/* Primary View Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex p-1 rounded-2xl bg-white/80 border border-[#dfe2f7] shadow-sm">
+        {/* Primary View Switcher — underline tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#d5dbf2]">
+          <div className="flex items-center gap-6">
             <button
               type="button"
               onClick={() => setViewTab('saved')}
-              className={`px-4 py-2 rounded-xl text-[13px] font-semibold transition-all inline-flex items-center gap-2 ${
+              className={`pb-3 text-[13.5px] font-semibold border-b-2 transition-colors inline-flex items-center gap-2 -mb-px ${
                 viewTab === 'saved'
-                  ? 'dc-btn-primary text-white shadow'
-                  : 'text-[#454768] hover:text-[#17153b]'
+                  ? 'border-[#6338f5] text-[#4f46e5]'
+                  : 'border-transparent text-[#565878] hover:text-[#17153b]'
               }`}
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -551,10 +551,10 @@ function ContributionsContent() {
             <button
               type="button"
               onClick={() => setViewTab('github')}
-              className={`px-4 py-2 rounded-xl text-[13px] font-semibold transition-all inline-flex items-center gap-2 ${
+              className={`pb-3 text-[13.5px] font-semibold border-b-2 transition-colors inline-flex items-center gap-2 -mb-px ${
                 viewTab === 'github'
-                  ? 'dc-btn-primary text-white shadow'
-                  : 'text-[#454768] hover:text-[#17153b]'
+                  ? 'border-[#6338f5] text-[#4f46e5]'
+                  : 'border-transparent text-[#565878] hover:text-[#17153b]'
               }`}
             >
               <GitPullRequest className="w-4 h-4" />
@@ -567,7 +567,7 @@ function ContributionsContent() {
               type="button"
               disabled={loadingGhPulls}
               onClick={() => void loadGitHubPulls()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#dfe2f7] text-[12.5px] font-semibold text-[#17153b] hover:border-[#6338f5] disabled:opacity-50"
+              className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#4f46e5] hover:underline disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingGhPulls ? 'animate-spin' : ''}`} />
               <span>Refresh from GitHub</span>
@@ -576,7 +576,7 @@ function ContributionsContent() {
         </div>
 
         {!githubConnected && (
-          <div className="dc-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="py-5 border-y border-[#d5dbf2] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-[14.5px] font-bold text-[#17153b]">
                 Connect GitHub to sync live PRs and push drafts
@@ -622,7 +622,7 @@ function ContributionsContent() {
 
         {/* Inline confirmation banner before any GitHub write */}
         {confirmItem && (
-          <section className="dc-card rounded-2xl p-5 border-[#6338f5]/40 bg-[#f6f5ff]">
+          <section className="py-5 border-y border-[#6338f5]/45 bg-[#f2f1ff]/50 px-4 rounded-xl">
             <h2 className="text-[15.5px] font-bold text-[#17153b] mb-1.5">
               Confirm GitHub Pull Request Submission
             </h2>
@@ -664,14 +664,14 @@ function ContributionsContent() {
           </section>
         )}
 
-        {/* Filter & Search Bar */}
-        <section className="dc-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Filter & Search Bar — open along bottom hairline */}
+        <section className="pb-4 border-b border-[#dce0f5] flex flex-col md:flex-row md:items-center justify-between gap-3">
           {viewTab === 'saved' ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-4 text-[13px]">
               {(
                 [
                   { id: 'all', label: `All (${totalAppPrCount})` },
-                  { id: 'submitted', label: `Marked / PR Sent (${submittedCount})` },
+                  { id: 'submitted', label: `Marked / Sent (${submittedCount})` },
                   { id: 'prepared', label: `Drafts (${preparedCount})` },
                   {
                     id: 'other',
@@ -685,10 +685,10 @@ function ContributionsContent() {
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-[12.5px] font-semibold transition-colors ${
+                  className={`font-semibold transition-colors ${
                     statusFilter === tab.id
-                      ? 'bg-[#6338f5] text-white'
-                      : 'bg-[#f5f6ff] text-[#454768] border border-[#dfe2f7] hover:border-[#6338f5]'
+                      ? 'text-[#4f46e5] underline underline-offset-4'
+                      : 'text-[#565878] hover:text-[#17153b]'
                   }`}
                 >
                   {tab.label}
@@ -696,7 +696,7 @@ function ContributionsContent() {
               ))}
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-4 text-[13px]">
               {(
                 [
                   { id: 'all', label: `All (${githubPulls.length})` },
@@ -720,10 +720,10 @@ function ContributionsContent() {
                   key={tab.id}
                   type="button"
                   onClick={() => setGhStateFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-[12.5px] font-semibold transition-colors ${
+                  className={`font-semibold transition-colors ${
                     ghStateFilter === tab.id
-                      ? 'bg-[#6338f5] text-white'
-                      : 'bg-[#f5f6ff] text-[#454768] border border-[#dfe2f7] hover:border-[#6338f5]'
+                      ? 'text-[#4f46e5] underline underline-offset-4'
+                      : 'text-[#565878] hover:text-[#17153b]'
                   }`}
                 >
                   {tab.label}
@@ -733,13 +733,13 @@ function ContributionsContent() {
           )}
 
           <div className="relative md:w-72">
-            <Search className="w-3.5 h-3.5 text-[#8386a6] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#7c80a6] absolute left-2 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
               placeholder="Search PR title, repo, description..."
-              className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#f7f8fe] border border-[#dfe2f7] text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+              className="w-full h-9 pl-8 pr-3 bg-transparent border-b border-[#c5cceb] text-[13px] text-[#17153b] placeholder:text-[#868ab0] focus:outline-none focus:border-[#6338f5]"
             />
           </div>
         </section>
@@ -748,12 +748,12 @@ function ContributionsContent() {
         {viewTab === 'saved' && (
           <>
             {loading ? (
-              <div className="dc-card rounded-2xl p-12 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
+              <div className="py-16 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Loading all saved pull requests &amp; fix code...</span>
               </div>
             ) : filteredItems.length === 0 && filteredOrphans.length === 0 ? (
-              <section className="dc-card rounded-2xl p-10 text-center">
+              <section className="py-14 text-center max-w-md mx-auto">
                 <GitPullRequest className="w-8 h-8 text-[#6338f5] mx-auto mb-3 opacity-80" />
                 <h2 className="text-[17px] font-bold text-[#17153b]">
                   {totalAppPrCount === 0
@@ -776,7 +776,7 @@ function ContributionsContent() {
                 )}
               </section>
             ) : (
-              <div className="space-y-4">
+              <div className="divide-y divide-[#d5dbf2]">
                 {filteredItems.map((item) => {
                   const badge = statusBadgeMeta(item.status);
                   const linkedRepair = findLinkedRepair(item);
@@ -790,19 +790,20 @@ function ContributionsContent() {
                   return (
                     <article
                       key={item.id}
-                      className={`dc-card rounded-2xl overflow-hidden transition-all ${
-                        badge.marked ? 'border-emerald-200/90' : ''
-                      } ${selectedParam === item.id ? 'ring-2 ring-[#6338f5]/40' : ''}`}
+                      className={`py-5 transition-colors ${
+                        selectedParam === item.id ? 'bg-[#6338f5]/[0.05] px-3 -mx-3 rounded-2xl' : ''
+                      }`}
                     >
-                      <div className="p-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="min-w-0 flex-1 space-y-2">
                           <div className="flex flex-wrap items-center gap-2 text-[12px]">
                             <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-semibold uppercase tracking-wide text-[11px] ${badge.classes}`}
+                              className={`inline-flex items-center gap-1 font-semibold uppercase tracking-wide text-[11px] ${badge.classes}`}
                             >
-                              {badge.marked && <CheckCircle2 className="w-3 h-3" />}
+                              {badge.marked && <CheckCircle2 className="w-3.5 h-3.5" />}
                               <span>{badge.label}</span>
                             </span>
+                            <span className="text-[#9295b5]">·</span>
                             <span className="font-mono font-semibold text-[#4f46e5]">
                               {item.repoFullName}
                             </span>
@@ -915,16 +916,16 @@ function ContributionsContent() {
                       </div>
 
                       {isExpanded && (
-                        <div className="border-t border-[#e4e6f6] bg-[#fafbff] p-5 space-y-5">
-                          <section className="space-y-2">
+                        <div className="mt-4 pt-5 border-t border-[#e2e6f7] space-y-6">
+                          <section className="space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
-                              <h3 className="text-[13px] font-bold uppercase tracking-wide text-[#4f46e5]">
+                              <h3 className="text-[12.5px] font-bold uppercase tracking-wide text-[#4f46e5]">
                                 Saved PR Description
                               </h3>
                               <button
                                 type="button"
                                 onClick={() => void copyText(`body-${item.id}`, item.body || '')}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#dfe2f7] text-[12px] font-medium text-[#454768] hover:border-[#6338f5]"
+                                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#565878] hover:text-[#17153b]"
                               >
                                 {copiedKey === `body-${item.id}` ? (
                                   <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -936,7 +937,7 @@ function ContributionsContent() {
                                 </span>
                               </button>
                             </div>
-                            <div className="rounded-xl bg-white border border-[#e4e6f6] p-4 drcode-prose text-[13.5px]">
+                            <div className="py-1 drcode-prose text-[13.5px]">
                               <Markdown>{item.body || 'No PR description saved.'}</Markdown>
                             </div>
                           </section>
@@ -945,37 +946,37 @@ function ContributionsContent() {
                             (linkedRepair.explanation ||
                               linkedRepair.riskAssessment ||
                               linkedRepair.reviewerNotes) && (
-                              <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <section className="pt-5 border-t border-[#e2e6f7] grid grid-cols-1 md:grid-cols-2 gap-6">
                                 {linkedRepair.explanation && (
-                                  <div className="rounded-xl bg-white border border-[#e4e6f6] p-4">
-                                    <h4 className="text-[12px] font-bold uppercase tracking-wide text-[#565878] mb-1">
+                                  <div>
+                                    <h4 className="text-[12px] font-bold uppercase tracking-wide text-[#565878] mb-1.5">
                                       Fix Explanation
                                     </h4>
-                                    <p className="text-[13px] text-[#353759] leading-relaxed">
+                                    <p className="text-[13.5px] text-[#353759] leading-relaxed">
                                       {linkedRepair.explanation}
                                     </p>
                                   </div>
                                 )}
                                 {(linkedRepair.reviewerNotes || linkedRepair.riskAssessment) && (
-                                  <div className="rounded-xl bg-white border border-[#e4e6f6] p-4 space-y-2">
+                                  <div className="space-y-2">
                                     <div className="flex items-center justify-between">
                                       <h4 className="text-[12px] font-bold uppercase tracking-wide text-[#565878]">
                                         Review Check
                                       </h4>
                                       <span
-                                        className={`text-[11px] font-semibold uppercase px-2 py-0.5 rounded-md border ${
+                                        className={`text-[11.5px] font-semibold uppercase ${
                                           linkedRepair.reviewerVerdict === 'approved'
-                                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                            ? 'text-emerald-700'
                                             : linkedRepair.reviewerVerdict === 'reject'
-                                            ? 'bg-red-50 border-red-200 text-red-700'
-                                            : 'bg-amber-50 border-amber-200 text-amber-800'
+                                            ? 'text-red-700'
+                                            : 'text-amber-700'
                                         }`}
                                       >
                                         {linkedRepair.reviewerVerdict}
                                       </span>
                                     </div>
                                     {linkedRepair.reviewerNotes && (
-                                      <p className="text-[13px] text-[#353759] leading-relaxed">
+                                      <p className="text-[13.5px] text-[#353759] leading-relaxed">
                                         {linkedRepair.reviewerNotes}
                                       </p>
                                     )}
@@ -990,23 +991,23 @@ function ContributionsContent() {
                               </section>
                             )}
 
-                          <section className="space-y-2.5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <h3 className="text-[13px] font-bold uppercase tracking-wide text-[#4f46e5]">
+                          <section className="pt-5 border-t border-[#e2e6f7] space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e6f7] pb-2">
+                              <h3 className="text-[12.5px] font-bold uppercase tracking-wide text-[#4f46e5]">
                                 Generated Fix Code
                               </h3>
                               {linkedRepair && (hasDiff || hasFixed || hasOriginal) && (
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-4 text-[12.5px]">
                                   {hasDiff && (
                                     <button
                                       type="button"
                                       onClick={() =>
                                         setCodeTabs((prev) => ({ ...prev, [item.id]: 'diff' }))
                                       }
-                                      className={`px-3 py-1 rounded-lg text-[12px] font-semibold ${
+                                      className={`font-semibold transition-colors ${
                                         activeCodeTab === 'diff'
-                                          ? 'bg-[#6338f5] text-white'
-                                          : 'bg-white border border-[#dfe2f7] text-[#454768]'
+                                          ? 'text-[#4f46e5] underline underline-offset-4'
+                                          : 'text-[#565878] hover:text-[#17153b]'
                                       }`}
                                     >
                                       Unified Diff
@@ -1018,10 +1019,10 @@ function ContributionsContent() {
                                       onClick={() =>
                                         setCodeTabs((prev) => ({ ...prev, [item.id]: 'fixed' }))
                                       }
-                                      className={`px-3 py-1 rounded-lg text-[12px] font-semibold ${
+                                      className={`font-semibold transition-colors ${
                                         activeCodeTab === 'fixed'
-                                          ? 'bg-[#6338f5] text-white'
-                                          : 'bg-white border border-[#dfe2f7] text-[#454768]'
+                                          ? 'text-[#4f46e5] underline underline-offset-4'
+                                          : 'text-[#565878] hover:text-[#17153b]'
                                       }`}
                                     >
                                       Fixed Code
@@ -1033,10 +1034,10 @@ function ContributionsContent() {
                                       onClick={() =>
                                         setCodeTabs((prev) => ({ ...prev, [item.id]: 'original' }))
                                       }
-                                      className={`px-3 py-1 rounded-lg text-[12px] font-semibold ${
+                                      className={`font-semibold transition-colors ${
                                         activeCodeTab === 'original'
-                                          ? 'bg-[#6338f5] text-white'
-                                          : 'bg-white border border-[#dfe2f7] text-[#454768]'
+                                          ? 'text-[#4f46e5] underline underline-offset-4'
+                                          : 'text-[#565878] hover:text-[#17153b]'
                                       }`}
                                     >
                                       Original Code
@@ -1048,7 +1049,7 @@ function ContributionsContent() {
                                       onClick={() =>
                                         void copyText(`diff-${item.id}`, linkedRepair.unifiedDiff)
                                       }
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#dfe2f7] text-[12px] font-medium text-[#454768] hover:border-[#6338f5]"
+                                      className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#565878] hover:text-[#17153b]"
                                     >
                                       {copiedKey === `diff-${item.id}` ? (
                                         <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -1081,17 +1082,18 @@ function ContributionsContent() {
                                 )}
                               </div>
                             ) : (
-                              <div className="rounded-xl bg-white border border-[#e4e6f6] p-4 text-[13px] text-[#6f7296]">
+                              <p className="py-2 text-[13px] text-[#6f7296]">
                                 No linked patch code was found for this contribution record.
-                              </div>
+                              </p>
                             )}
                           </section>
 
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11.5px] font-mono text-[#6f7296]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#e2e6f7] text-[11.5px] font-mono text-[#6f7296]">
                             <span className="break-all">SHA-256: {item.payloadHash}</span>
                             {item.findingId && (
                               <Link
                                 href={`/fix/${item.findingId}`}
+                                prefetch={false}
                                 className="font-sans text-[12.5px] font-semibold text-[#4f46e5] hover:underline"
                               >
                                 Open Finding Workspace →
@@ -1110,35 +1112,37 @@ function ContributionsContent() {
                   return (
                     <article
                       key={repair.id}
-                      className="dc-card rounded-2xl overflow-hidden border-emerald-200/90"
+                      className="py-5 border-t border-[#d5dbf2]"
                     >
-                      <div className="p-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border bg-emerald-50 border-emerald-200 text-emerald-700 font-semibold uppercase text-[11px]">
-                              <CheckCircle2 className="w-3 h-3" />
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold uppercase text-[11px]">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>PR Sent · Marked</span>
                             </span>
+                            <span className="text-[#9295b5]">·</span>
                             <span className="font-mono font-semibold text-[#4f46e5]">
                               {repair.repoFullName}
                             </span>
+                            <span className="text-[#9295b5]">·</span>
                             <span className="font-mono text-[#565878]">{repair.filePath}</span>
                           </div>
                           <h2 className="text-[16px] font-bold text-[#17153b]">
                             Fix: {repair.findingTitle}
                           </h2>
-                          <p className="text-[13px] text-[#565878] line-clamp-2">
+                          <p className="text-[13px] text-[#565878] line-clamp-2 max-w-3xl">
                             {repair.explanation}
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-3 shrink-0">
                           <button
                             type="button"
                             onClick={() =>
                               setExpandedIds((prev) => ({ ...prev, [repair.id]: !isExpanded }))
                             }
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] text-[12.5px] font-semibold text-[#17153b]"
+                            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#17153b] hover:text-[#4f46e5]"
                           >
                             <span>{isExpanded ? 'Hide Code' : 'View Fix Code'}</span>
                             {isExpanded ? (
@@ -1152,7 +1156,7 @@ function ContributionsContent() {
                             onClick={() => setConfirmAction({ type: 'delete_repair', repair })}
                             aria-label={`Delete saved repair ${repair.findingTitle}`}
                             title="Delete permanently from database"
-                            className="p-2 rounded-xl border border-[#e4e6f6] text-[#8386a6] hover:text-red-600 hover:bg-red-50"
+                            className="p-1.5 rounded-lg text-[#8386a6] hover:text-red-600 hover:bg-red-50/70"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1160,14 +1164,14 @@ function ContributionsContent() {
                       </div>
 
                       {isExpanded && (
-                        <div className="border-t border-[#e4e6f6] bg-[#fafbff] p-5 space-y-4">
+                        <div className="mt-4 pt-4 border-t border-[#e2e6f7] space-y-4">
                           {repair.unifiedDiff && (
-                            <div className="rounded-xl overflow-hidden border border-[#e4e6f6] bg-white max-h-[420px] overflow-y-auto">
+                            <div className="max-h-[420px] overflow-y-auto">
                               <DiffViewer unifiedDiff={repair.unifiedDiff} />
                             </div>
                           )}
                           {repair.proposedContent && (
-                            <div className="rounded-xl overflow-hidden border border-[#e4e6f6] bg-white max-h-[420px] overflow-y-auto">
+                            <div className="max-h-[420px] overflow-y-auto">
                               <CodeBlock code={repair.proposedContent} filePath={repair.filePath} />
                             </div>
                           )}
@@ -1194,17 +1198,17 @@ function ContributionsContent() {
             )}
 
             {loadingGhPulls ? (
-              <div className="dc-card rounded-2xl p-12 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
+              <div className="py-16 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Loading all Pull Requests from GitHub...</span>
               </div>
             ) : !githubConnected ? (
-              <section className="dc-card rounded-2xl p-10 text-center">
+              <section className="py-14 text-center max-w-md mx-auto">
                 <GitPullRequest className="w-8 h-8 text-[#6338f5] mx-auto mb-3 opacity-80" />
                 <h2 className="text-[17px] font-bold text-[#17153b]">
                   Connect GitHub to list all your Pull Requests
                 </h2>
-                <p className="text-[13.5px] text-[#565878] mt-1 max-w-md mx-auto">
+                <p className="text-[13.5px] text-[#565878] mt-1">
                   Add your GitHub token once in Settings so DrCode can display every Pull Request across your GitHub account and scanned repositories.
                 </p>
                 <Link
@@ -1215,7 +1219,7 @@ function ContributionsContent() {
                 </Link>
               </section>
             ) : filteredGhPulls.length === 0 ? (
-              <section className="dc-card rounded-2xl p-10 text-center">
+              <section className="py-14 text-center max-w-md mx-auto">
                 <GitPullRequest className="w-8 h-8 text-[#6338f5] mx-auto mb-3 opacity-80" />
                 <h2 className="text-[17px] font-bold text-[#17153b]">
                   No matching GitHub Pull Requests found
@@ -1225,22 +1229,22 @@ function ContributionsContent() {
                 </p>
               </section>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-[#d5dbf2]">
                 {filteredGhPulls.map((pr) => {
                   const stateStyle = pr.merged
-                    ? 'bg-purple-50 border-purple-200 text-purple-700'
+                    ? 'text-purple-700'
                     : pr.state === 'open'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                    : 'bg-slate-100 border-slate-200 text-slate-600';
+                    ? 'text-emerald-700'
+                    : 'text-slate-600';
                   const stateLabel = pr.merged ? 'Merged' : pr.state === 'open' ? 'Open' : 'Closed';
                   const matchingSaved = items.find((c) => c.githubUrl === pr.htmlUrl);
                   return (
-                    <article key={pr.htmlUrl} className="dc-card rounded-2xl p-5">
+                    <article key={pr.htmlUrl} className="py-5 hover:bg-white/40 px-2.5 -mx-2.5 rounded-xl transition-colors">
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                         <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+                          <div className="flex flex-wrap items-center gap-2 text-[12px]">
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold uppercase tracking-wide ${stateStyle}`}
+                              className={`inline-flex items-center gap-1 font-semibold ${stateStyle}`}
                             >
                               {pr.merged ? (
                                 <GitMerge className="w-3 h-3" />
@@ -1250,8 +1254,8 @@ function ContributionsContent() {
                               <span>{stateLabel}</span>
                             </span>
                             {matchingSaved && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-emerald-50 border-emerald-200 text-emerald-700 font-semibold">
-                                <CheckCircle2 className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>Saved in DrCode</span>
                               </span>
                             )}

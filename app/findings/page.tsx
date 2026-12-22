@@ -97,26 +97,26 @@ function FindingsContent() {
   };
 
   return (
-    <WorkspaceShell title="Findings" breadcrumb="Workspace">
-      {/* Compact filter bar — clean bottom hairline, zero nested boxes */}
-      <section className="pb-5 border-b border-[#e6e8ec] flex flex-col lg:flex-row lg:items-center gap-3">
+    <WorkspaceShell title="Findings" breadcrumb="DrCode Workspace">
+      {/* Open filter bar along a single bottom hairline */}
+      <section className="pb-4 border-b border-[#d5dbf2] flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-3.5 h-3.5 text-[#7c8594] absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#7c80a6] absolute left-2 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search title, file path, scanner..."
-            className="w-full h-9 pl-8 pr-3 text-[13.5px] bg-[#fafbfc] border-b border-[#d2d6dd] focus:border-[#1d4ed8] focus:outline-none"
+            className="w-full h-9 pl-8 pr-3 text-[13.5px] bg-transparent border-b border-[#c5cceb] text-[#17153b] placeholder:text-[#868ab0] focus:border-[#6338f5] focus:outline-none"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
+        <div className="flex flex-wrap items-center gap-3 text-[13px] text-[#17153b]">
           <select
             aria-label="Filter by repository"
             value={repoFilter}
             onChange={(e) => setRepoFilter(e.target.value)}
-            className="h-9 px-2 bg-[#fafbfc] border-b border-[#d2d6dd] focus:outline-none focus:border-[#1d4ed8]"
+            className="h-9 px-2 bg-transparent border-b border-[#c5cceb] focus:outline-none focus:border-[#6338f5]"
           >
             <option value="all">All repos</option>
             {repositories.map((r) => (
@@ -128,7 +128,7 @@ function FindingsContent() {
             aria-label="Filter by severity"
             value={severityFilter}
             onChange={(e) => setSeverityFilter(e.target.value)}
-            className="h-9 px-2 bg-[#fafbfc] border-b border-[#d2d6dd] focus:outline-none focus:border-[#1d4ed8]"
+            className="h-9 px-2 bg-transparent border-b border-[#c5cceb] focus:outline-none focus:border-[#6338f5]"
           >
             <option value="all">All severities</option>
             <option value="critical">Critical</option>
@@ -142,7 +142,7 @@ function FindingsContent() {
             aria-label="Filter by category"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-9 px-2 bg-[#fafbfc] border-b border-[#d2d6dd] focus:outline-none focus:border-[#1d4ed8]"
+            className="h-9 px-2 bg-transparent border-b border-[#c5cceb] focus:outline-none focus:border-[#6338f5]"
           >
             <option value="all">All categories</option>
             <option value="security">Security</option>
@@ -160,7 +160,7 @@ function FindingsContent() {
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 px-2 bg-[#fafbfc] border-b border-[#d2d6dd] focus:outline-none focus:border-[#1d4ed8]"
+            className="h-9 px-2 bg-transparent border-b border-[#c5cceb] focus:outline-none focus:border-[#6338f5]"
           >
             <option value="all">All statuses</option>
             <option value="needs_verification">Needs verification</option>
@@ -175,7 +175,7 @@ function FindingsContent() {
             aria-label="Sort findings"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'severity' | 'confidence' | 'path' | 'recent')}
-            className="h-9 px-2 bg-[#fafbfc] border-b border-[#d2d6dd] focus:outline-none focus:border-[#1d4ed8]"
+            className="h-9 px-2 bg-transparent border-b border-[#c5cceb] focus:outline-none focus:border-[#6338f5]"
           >
             <option value="severity">Sort: Severity</option>
             <option value="confidence">Sort: Confidence</option>
@@ -186,21 +186,21 @@ function FindingsContent() {
       </section>
 
       {error && (
-        <div className="py-3 text-[13.5px] text-[#b91c1c] border-b border-[#fecaca]">{error}</div>
+        <div className="py-3 text-[13.5px] text-red-700 border-b border-red-200">{error}</div>
       )}
 
       {/* Safe triage bar (no bulk publishing!) */}
       {selectedIds.length > 0 && (
-        <div className="py-3 border-b border-[#e6e8ec] flex flex-wrap items-center justify-between gap-3 bg-[#eff4ff] px-3 -mx-3 text-[13px]">
-          <span className="font-medium text-[#111318] tabular-nums">
+        <div className="py-3 border-b border-[#d5dbf2] flex flex-wrap items-center justify-between gap-3 bg-[#6338f5]/[0.07] px-3 -mx-3 text-[13px]">
+          <span className="font-medium text-[#17153b] tabular-nums">
             {selectedIds.length} selected (local triage only — never publishes to GitHub)
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <button
               type="button"
               disabled={bulkBusy}
               onClick={() => void applyBulkTriage('verified')}
-              className="text-[#1d4ed8] font-medium hover:underline"
+              className="text-[#4f46e5] font-semibold hover:underline"
             >
               Mark verified
             </button>
@@ -208,7 +208,7 @@ function FindingsContent() {
               type="button"
               disabled={bulkBusy}
               onClick={() => void applyBulkTriage('false_positive')}
-              className="text-[#5a6270] hover:text-[#111318]"
+              className="text-[#565878] hover:text-[#17153b]"
             >
               Mark false positive
             </button>
@@ -216,7 +216,7 @@ function FindingsContent() {
               type="button"
               disabled={bulkBusy}
               onClick={() => void applyBulkTriage('duplicate')}
-              className="text-[#5a6270] hover:text-[#111318]"
+              className="text-[#565878] hover:text-[#17153b]"
             >
               Mark duplicate
             </button>
@@ -225,23 +225,23 @@ function FindingsContent() {
       )}
 
       {loading ? (
-        <p className="py-10 text-[14px] text-[#7c8594]">Loading findings...</p>
+        <p className="py-12 text-[14px] text-[#6f7296]">Loading findings...</p>
       ) : filtered.length === 0 ? (
-        <div className="py-14 max-w-lg">
-          <h2 className="text-[18px] font-semibold text-[#111318] mb-2">
+        <div className="py-16 max-w-lg">
+          <h2 className="text-[19px] font-bold text-[#17153b] mb-2">
             {findings.length === 0 ? 'No findings recorded yet' : 'No findings match your filters'}
           </h2>
-          <p className="text-[14px] text-[#5a6270] mb-5">
+          <p className="text-[14px] text-[#565878] mb-5 leading-relaxed">
             {findings.length === 0
-              ? 'Run a repository scan to generate real evidence-backed findings from GitHub source files and OSV.dev.'
+              ? 'Run a repository scan to generate real evidence-backed findings from GitHub source files.'
               : 'Adjust your search term or filter selections.'}
           </p>
           {findings.length === 0 && (
             <Link
               href="/repositories"
-              className="inline-block px-4 py-2 text-[13.5px] font-medium text-white bg-[#1d4ed8] rounded-md"
+              className="inline-block px-5 py-2.5 text-[13.5px] font-semibold text-white dc-btn-primary rounded-xl"
             >
-              Go to Repositories
+              Scan a Repository
             </Link>
           )}
         </div>
@@ -249,8 +249,8 @@ function FindingsContent() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#e6e8ec] text-[12px] font-medium text-[#7c8594]">
-                <th className="py-3 pr-3 w-8">
+              <tr className="border-b border-[#d5dbf2] text-[12px] font-semibold text-[#6f7296]">
+                <th className="py-3.5 pr-3 w-8">
                   <input
                     type="checkbox"
                     aria-label="Select all visible findings"
@@ -258,63 +258,68 @@ function FindingsContent() {
                     onChange={(e) =>
                       setSelectedIds(e.target.checked ? filtered.map((f) => f.id) : [])
                     }
+                    className="accent-[#6338f5]"
                   />
                 </th>
-                <th className="py-3 pr-4">Finding</th>
-                <th className="py-3 pr-4">Severity</th>
-                <th className="py-3 pr-4">Category</th>
-                <th className="py-3 pr-4">Status</th>
-                <th className="py-3 text-right">Confidence</th>
+                <th className="py-3.5 pr-4">Finding</th>
+                <th className="py-3.5 pr-4">Severity</th>
+                <th className="py-3.5 pr-4">Category</th>
+                <th className="py-3.5 pr-4">Status</th>
+                <th className="py-3.5 text-right">Confidence</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#eef0f3] text-[13.5px]">
+            <tbody className="divide-y divide-[#dce0f5] text-[13.5px]">
               {filtered.map((f) => (
-                <tr key={f.id} className="hover:bg-[#fafbfc] transition-colors">
-                  <td className="py-3.5 pr-3 align-top">
+                <tr key={f.id} className="hover:bg-white/45 transition-colors">
+                  <td className="py-4 pr-3 align-top">
                     <input
                       type="checkbox"
                       aria-label={`Select ${f.title}`}
                       checked={selectedIds.includes(f.id)}
                       onChange={() => toggleSelect(f.id)}
+                      className="accent-[#6338f5]"
                     />
                   </td>
-                  <td className="py-3.5 pr-4 align-top min-w-[260px]">
+                  <td className="py-4 pr-4 align-top min-w-[260px]">
                     <Link
                       href={`/findings/${f.id}`}
-                      className="font-medium text-[#111318] hover:text-[#1d4ed8] transition-colors block"
+                      prefetch={false}
+                      className="font-semibold text-[#17153b] hover:text-[#4f46e5] transition-colors block"
                     >
                       {f.title}
                     </Link>
-                    <div className="text-[12px] text-[#7c8594] font-mono mt-0.5 truncate max-w-md">
+                    <div className="text-[12px] text-[#6f7296] font-mono mt-0.5 truncate max-w-md">
                       {f.repoFullName} · {f.filePath}:{f.lineStart}
                     </div>
                   </td>
                   <td
-                    className={`py-3.5 pr-4 align-top capitalize font-medium whitespace-nowrap ${
+                    className={`py-4 pr-4 align-top capitalize font-semibold whitespace-nowrap ${
                       f.severity === 'critical'
-                        ? 'text-[#b91c1c]'
+                        ? 'text-red-700'
                         : f.severity === 'high'
-                        ? 'text-[#c2410c]'
+                        ? 'text-orange-700'
                         : f.severity === 'medium'
-                        ? 'text-[#a16207]'
-                        : 'text-[#5a6270]'
+                        ? 'text-amber-700'
+                        : 'text-[#565878]'
                     }`}
                   >
                     {f.severity}
                   </td>
-                  <td className="py-3.5 pr-4 align-top capitalize text-[#444c58] whitespace-nowrap">
+                  <td className="py-4 pr-4 align-top capitalize text-[#454768] whitespace-nowrap">
                     {f.category}
                   </td>
-                  <td className="py-3.5 pr-4 align-top text-[#5a6270] whitespace-nowrap">
+                  <td className="py-4 pr-4 align-top whitespace-nowrap">
                     {f.status === 'submitted' ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11.5px] font-semibold text-emerald-700">
+                      <span className="font-semibold text-emerald-700">
                         PR Sent · Marked
                       </span>
                     ) : (
-                      f.status.replaceAll('_', ' ')
+                      <span className="text-[#565878] capitalize">
+                        {f.status.replaceAll('_', ' ')}
+                      </span>
                     )}
                   </td>
-                  <td className="py-3.5 align-top text-right tabular-nums text-[#353b45] whitespace-nowrap">
+                  <td className="py-4 align-top text-right tabular-nums text-[#353759] whitespace-nowrap">
                     {Math.round(f.confidence * 100)}%
                   </td>
                 </tr>

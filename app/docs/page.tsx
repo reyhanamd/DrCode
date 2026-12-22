@@ -1,6 +1,9 @@
+'use client';
+
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
+import { WorkspaceShell } from '@/components/shell/workspace-shell';
 
 const WORKFLOW = [
   'CONNECT',
@@ -71,56 +74,26 @@ const SECURITY_BOUNDARIES = [
 
 export default function DocsPage() {
   return (
-    <div className="min-h-screen bg-white text-[#111318]">
-      <header className="w-full border-b border-[#e6e8ec] sticky top-0 z-30 bg-white/95 backdrop-blur-sm">
-        <div className="max-w-[1200px] mx-auto h-16 px-6 md:px-10 flex items-center justify-between gap-6">
-          <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-            <Image
-              src="/assets/drcode/drcode-logo.png"
-              alt="DrCode"
-              width={32}
-              height={32}
-              className="rounded-lg object-cover border border-[#e6e8ec]"
-              referrerPolicy="no-referrer"
-            />
-            <span className="text-[17px] font-semibold tracking-tight text-[#111318]">
-              DrCode
-            </span>
-          </Link>
-          <nav className="hidden md:flex items-center gap-7 text-[14px] text-[#5a6270]" aria-label="Primary">
-            <Link href="/#workflow" className="hover:text-[#111318] transition-colors whitespace-nowrap">How it works</Link>
-            <Link href="/#security" className="hover:text-[#111318] transition-colors whitespace-nowrap">Security</Link>
-            <Link href="/docs" className="text-[#111318] font-medium whitespace-nowrap">Docs</Link>
-            <Link href="/dashboard" className="hover:text-[#111318] transition-colors whitespace-nowrap">Workspace</Link>
-          </nav>
-          <Link
-            href="/repositories"
-            className="px-4 py-2 text-[13.5px] font-medium text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-md transition-colors whitespace-nowrap shrink-0"
-          >
-            Open Scanner
-          </Link>
-        </div>
-      </header>
-
-      <main className="max-w-[1200px] mx-auto px-6 md:px-10 py-14 md:py-20 space-y-16">
-        <section className="max-w-3xl pb-12 border-b border-[#e6e8ec]">
-          <p className="text-[13px] font-medium text-[#1d4ed8] mb-3">Technical Documentation · v1.0</p>
-          <h1 className="text-[clamp(2rem,4vw,3rem)] font-semibold tracking-[-0.03em] leading-[1.08] text-[#111318] mb-4">
+    <WorkspaceShell title="Documentation" breadcrumb="DrCode Workspace" requireAuth={true}>
+      <div className="max-w-5xl space-y-12 py-2">
+        <section className="max-w-3xl pb-10 border-b border-[#d5dbf2]">
+          <p className="text-[13px] font-semibold text-[#4f46e5] mb-3">Technical Documentation</p>
+          <h1 className="text-[clamp(2rem,4vw,3rem)] font-bold tracking-[-0.03em] leading-[1.1] text-[#17153b] mb-4 text-balance">
             DrCode Architecture &amp; System Status
           </h1>
-          <p className="text-[16px] leading-[1.65] text-[#5a6270]">
+          <p className="text-[16px] leading-[1.65] text-[#565878]">
             Every capability in DrCode runs on real fetched repositories and explicit human approval. Features requiring external infrastructure are marked plainly rather than simulated.
           </p>
         </section>
 
-        <section className="pb-12 border-b border-[#e6e8ec]">
-          <h2 className="text-[22px] font-semibold tracking-tight text-[#111318] mb-3">
+        <section className="pb-12 border-b border-[#d5dbf2]">
+          <h2 className="text-[22px] font-bold tracking-tight text-[#17153b] mb-2">
             DrCode Workspace Preview
           </h2>
-          <p className="text-[14.5px] text-[#5a6270] mb-5">
+          <p className="text-[14.5px] text-[#565878] mb-5">
             Find the problems. Fix with intelligence. Contribute with confidence.
           </p>
-          <div className="rounded-2xl overflow-hidden border border-[#e6e8ec] shadow-lg bg-[#f5f6ff]">
+          <div className="rounded-2xl overflow-hidden border border-[#d5dbf2] shadow-lg shadow-indigo-950/5 bg-[#f5f6ff]">
             <Image
               src="/assets/drcode/screenshot.png"
               alt="DrCode dashboard screenshot showing repository audit and Pull Request workflow"
@@ -132,56 +105,56 @@ export default function DocsPage() {
           </div>
         </section>
 
-        <section className="pb-12 border-b border-[#e6e8ec]">
-          <h2 className="text-[22px] font-semibold tracking-tight text-[#111318] mb-4">
+        <section className="pb-12 border-b border-[#d5dbf2]">
+          <h2 className="text-[22px] font-bold tracking-tight text-[#17153b] mb-4">
             End-to-end engineering workflow
           </h2>
-          <p className="font-mono text-[13px] leading-relaxed text-[#353b45] break-words">
+          <p className="font-mono text-[13px] leading-relaxed text-[#454768] break-words">
             {WORKFLOW.join('  →  ')}
           </p>
         </section>
 
         <section>
-          <h2 className="text-[22px] font-semibold tracking-tight text-[#111318] mb-2">
+          <h2 className="text-[22px] font-bold tracking-tight text-[#17153b] mb-2">
             Live capabilities vs. external configuration
           </h2>
-          <p className="text-[14.5px] text-[#5a6270] mb-6">
+          <p className="text-[14.5px] text-[#565878] mb-6">
             Current implementation status across the nine DrCode engineering systems.
           </p>
-          <div className="border-t border-b border-[#e6e8ec] divide-y divide-[#e6e8ec]">
+          <div className="border-t border-b border-[#d5dbf2] divide-y divide-[#d5dbf2]">
             {CAPABILITY_STATUS.map((row) => (
               <div key={row.system} className="py-4 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-baseline">
-                <div className="md:col-span-4 text-[14.5px] font-medium text-[#111318]">{row.system}</div>
+                <div className="md:col-span-4 text-[14.5px] font-semibold text-[#17153b]">{row.system}</div>
                 <div
-                  className={`md:col-span-2 text-[13px] font-medium ${
+                  className={`md:col-span-2 text-[13px] font-semibold ${
                     row.status.startsWith('Live')
-                      ? 'text-[#15803d]'
+                      ? 'text-emerald-700'
                       : row.status === 'Static HTML only'
-                      ? 'text-[#a16207]'
-                      : 'text-[#5a6270]'
+                      ? 'text-amber-700'
+                      : 'text-[#6f7296]'
                   }`}
                 >
                   {row.status}
                 </div>
-                <div className="md:col-span-6 text-[14px] leading-relaxed text-[#5a6270]">{row.detail}</div>
+                <div className="md:col-span-6 text-[14px] leading-relaxed text-[#565878]">{row.detail}</div>
               </div>
             ))}
           </div>
         </section>
 
         <section>
-          <h2 className="text-[22px] font-semibold tracking-tight text-[#111318] mb-6">
+          <h2 className="text-[22px] font-bold tracking-tight text-[#17153b] mb-6">
             Security boundaries
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 border-t border-[#e6e8ec] pt-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 border-t border-[#d5dbf2] pt-8">
             {SECURITY_BOUNDARIES.map((b) => (
               <div key={b.plane}>
-                <h3 className="text-[16px] font-semibold text-[#111318] mb-2">{b.plane}</h3>
-                <p className="text-[14.5px] leading-relaxed text-[#5a6270]">{b.items}</p>
+                <h3 className="text-[16px] font-bold text-[#17153b] mb-2">{b.plane}</h3>
+                <p className="text-[14.5px] leading-relaxed text-[#565878]">{b.items}</p>
               </div>
             ))}
           </div>
-          <div className="mt-8 pt-6 border-t border-[#e6e8ec] text-[14px] text-[#5a6270] space-y-2 max-w-3xl">
+          <div className="mt-8 pt-6 border-t border-[#d5dbf2] text-[14px] text-[#565878] space-y-2 max-w-3xl">
             <p>
               All repository files passed to the managed analysis engine are wrapped inside explicit untrusted-data boundaries to resist prompt injection. Secret formats are redacted prior to storage or snippet display.
             </p>
@@ -191,20 +164,20 @@ export default function DocsPage() {
           </div>
         </section>
 
-        <section className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#e6e8ec]">
+        <section className="pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#d5dbf2]">
           <div>
-            <h2 className="text-[20px] font-semibold text-[#111318]">Start inspecting a repository</h2>
-            <p className="text-[14px] text-[#5a6270]">Validate any public GitHub URL with zero token setup.</p>
+            <h2 className="text-[20px] font-bold text-[#17153b]">Start inspecting a repository</h2>
+            <p className="text-[14px] text-[#565878]">Scan any GitHub repository URL and push clean Pull Requests.</p>
           </div>
           <Link
-            href="/repositories"
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-[14px] font-medium text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-md whitespace-nowrap self-start sm:self-auto"
+            href="/"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-[14px] font-semibold text-white dc-btn-primary rounded-xl whitespace-nowrap self-start sm:self-auto"
           >
-            <span>Analyze a Repository</span>
+            <span>Open DrCode</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </section>
-      </main>
-    </div>
+      </div>
+    </WorkspaceShell>
   );
 }

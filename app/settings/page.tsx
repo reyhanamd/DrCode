@@ -239,36 +239,36 @@ export default function SettingsPage() {
 
   return (
     <WorkspaceShell title="Settings" breadcrumb="DrCode Workspace">
-      <div className="max-w-3xl space-y-6">
-        {error && (
-          <div
-            role="alert"
-            className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-[13.5px] text-red-800"
-          >
-            {error}
-          </div>
-        )}
+      <div className="max-w-3xl divide-y divide-[#d5dbf2]">
+        <div className="space-y-4 pb-2 empty:hidden">
+          {error && (
+            <div
+              role="alert"
+              className="px-4 py-3 rounded-xl bg-red-50/90 text-[13.5px] text-red-800 border border-red-200"
+            >
+              {error}
+            </div>
+          )}
 
-        {notice && (
-          <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[13.5px] text-emerald-800 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{notice}</span>
-          </div>
-        )}
+          {notice && (
+            <div className="px-4 py-3 rounded-xl bg-emerald-50/90 text-[13.5px] text-emerald-800 border border-emerald-200 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{notice}</span>
+            </div>
+          )}
+        </div>
 
         {/* GitHub Token Settings */}
-        <section className="dc-card rounded-2xl p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="py-7 first:pt-2 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#eef0fb] border border-[#dce0f7] flex items-center justify-center shrink-0">
-                <KeyRound className="w-5 h-5 text-[#4f46e5]" />
-              </div>
+              <KeyRound className="w-5 h-5 text-[#4f46e5] mt-0.5 shrink-0" />
               <div>
-                <h2 className="text-[16px] font-bold text-[#17153b]">
+                <h2 className="text-[16.5px] font-bold text-[#17153b]">
                   GitHub Token for Pushing Commits &amp; PRs
                 </h2>
-                <p className="text-[13px] text-[#565878] mt-0.5">
-                  Scanning and browsing public repositories never requires a token. Add a GitHub Personal Access Token here (or use OAuth in Integrations) so Push can fork, commit fixes, and open Pull Requests under your account.
+                <p className="text-[13.5px] text-[#565878] mt-1 leading-relaxed">
+                  Add a GitHub Personal Access Token here (or use OAuth in Integrations) so Push can fork, commit fixes, and open Pull Requests under your account. Your encrypted token stays saved across logout until you remove it.
                 </p>
               </div>
             </div>
@@ -281,8 +281,8 @@ export default function SettingsPage() {
           </div>
 
           {(hasGithubToken || githubConnected) && (
-            <div className="p-3.5 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] flex flex-wrap items-center justify-between gap-3">
-              <div className="text-[13px] text-[#17153b]">
+            <div className="py-3 border-y border-[#dce0f5] flex flex-wrap items-center justify-between gap-3">
+              <div className="text-[13.5px] text-[#17153b]">
                 <span className="font-semibold">Active GitHub Auth:</span>{' '}
                 {githubUser ? `@${githubUser.login}` : 'Connected'} (
                 {githubMethod === 'pat' ? 'Personal Access Token' : 'OAuth'})
@@ -296,7 +296,7 @@ export default function SettingsPage() {
                 type="button"
                 disabled={clearingToken}
                 onClick={() => setConfirmRemoveToken(true)}
-                className="px-3 py-1.5 rounded-lg border border-red-200 bg-white text-[12px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                className="text-[12.5px] font-semibold text-red-700 hover:underline disabled:opacity-50"
               >
                 {clearingToken ? 'Disconnecting...' : 'Remove / Disconnect'}
               </button>
@@ -307,7 +307,7 @@ export default function SettingsPage() {
             <div>
               <label
                 htmlFor="github-pat-input"
-                className="block text-[12px] font-semibold text-[#565878] mb-1"
+                className="block text-[12.5px] font-semibold text-[#565878] mb-1.5"
               >
                 GitHub Personal Access Token (repo / public_repo scope)
               </label>
@@ -319,7 +319,7 @@ export default function SettingsPage() {
                   onChange={(e) => setGithubTokenInput(e.target.value)}
                   placeholder="ghp_... or github_pat_..."
                   autoComplete="off"
-                  className="flex-1 h-10 px-3.5 rounded-xl bg-white border border-[#d7dbf2] font-mono text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+                  className="flex-1 h-10 px-3.5 rounded-xl bg-white/80 border border-[#d1d6f0] font-mono text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
                 />
                 <button
                   type="submit"
@@ -344,11 +344,11 @@ export default function SettingsPage() {
         </section>
 
         {/* Scan & Workspace Preferences */}
-        <section className="dc-card rounded-2xl p-6">
-          <h2 className="text-[16px] font-bold text-[#17153b]">
+        <section className="py-7">
+          <h2 className="text-[16.5px] font-bold text-[#17153b]">
             Scanner &amp; Profile Preferences
           </h2>
-          <p className="text-[13px] text-[#565878] mt-0.5 mb-5">
+          <p className="text-[13.5px] text-[#565878] mt-1 mb-5">
             Default settings used when auditing repository sections and marking problems.
           </p>
 
@@ -368,7 +368,7 @@ export default function SettingsPage() {
                     type="text"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#d7dbf2] text-[13.5px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+                    className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d1d6f0] text-[13.5px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
                   />
                 </div>
                 <div>
@@ -379,7 +379,7 @@ export default function SettingsPage() {
                     type="text"
                     value={defaultBranch}
                     onChange={(e) => setDefaultBranch(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#d7dbf2] font-mono text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+                    className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d1d6f0] font-mono text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
                   />
                 </div>
               </div>
@@ -438,18 +438,18 @@ export default function SettingsPage() {
         </section>
 
         {/* Danger Zone: Delete Stored Workspace Data */}
-        <section className="dc-card rounded-2xl p-6 border-red-200/80">
-          <h2 className="text-[16px] font-bold text-[#17153b]">
+        <section className="py-7">
+          <h2 className="text-[16.5px] font-bold text-[#17153b]">
             Clear Workspace Database
           </h2>
-          <p className="text-[13px] text-[#565878] mt-1">
-            Delete all saved repositories, scans, marked problems, repairs, and Pull Request history from your workspace database.
+          <p className="text-[13.5px] text-[#565878] mt-1">
+            Delete all saved repositories, scans, marked problems, repairs, and Pull Request history from your workspace database. You will be asked to confirm before anything is removed.
           </p>
 
           <button
             type="button"
             onClick={() => setConfirmClearAll(true)}
-            className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-200 bg-white text-[13px] font-semibold text-red-700 hover:bg-red-50"
+            className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-200 bg-white/80 text-[13px] font-semibold text-red-700 hover:bg-red-50"
           >
             <Trash2 className="w-4 h-4" />
             <span>Delete All Saved Data</span>

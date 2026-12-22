@@ -139,7 +139,7 @@ export default function FixFindingPage() {
     <WorkspaceShell
       title="Fix & Push"
       breadcrumb={finding ? finding.repoFullName : 'Workspace'}
-      requireAuth={!isDemo}
+      requireAuth={true}
       actions={
         <div className="flex items-center gap-2">
           <Link
@@ -168,24 +168,24 @@ export default function FixFindingPage() {
       }
     >
       {loading ? (
-        <div className="dc-card rounded-2xl p-12 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
+        <div className="py-16 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" />
           <span>Loading finding workspace...</span>
         </div>
       ) : error || !finding ? (
-        <div className="dc-card rounded-2xl p-8 text-center">
-          <h2 className="text-[17px] font-bold text-[#17153b]">
+        <div className="py-14 text-center max-w-md mx-auto">
+          <h2 className="text-[18px] font-bold text-[#17153b]">
             {error || 'Finding not found'}
           </h2>
           <Link
             href="/"
-            className="inline-block mt-4 px-4 py-2 rounded-xl dc-btn-primary text-white text-[13px] font-semibold"
+            className="inline-block mt-4 px-5 py-2.5 rounded-xl dc-btn-primary text-white text-[13px] font-semibold"
           >
             Return to Overview
           </Link>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-10">
           <FixAndPushPanel
             finding={finding}
             repo={repo}
@@ -196,9 +196,9 @@ export default function FixFindingPage() {
           />
 
           {(pastContributions.length > 0 || pastRepairs.length > 0) && (
-            <section className="dc-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <section className="pt-8 border-t border-[#d5dbf2] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[15px] font-bold text-[#17153b]">
+                <h3 className="text-[16px] font-bold text-[#17153b]">
                   Saved PR &amp; Repair History ({pastContributions.length})
                 </h3>
                 <Link
@@ -208,7 +208,7 @@ export default function FixFindingPage() {
                   Open All Marked PRs →
                 </Link>
               </div>
-              <div className="space-y-3">
+              <div className="divide-y divide-[#d5dbf2] border-t border-[#d5dbf2]">
                 {pastContributions.map((c) => {
                   const linkedRepair =
                     (c.repairId && pastRepairs.find((r) => r.id === c.repairId)) ||
@@ -216,50 +216,45 @@ export default function FixFindingPage() {
                     null;
                   const isOpen = expandedId === c.id;
                   return (
-                    <div
-                      key={c.id}
-                      className="rounded-xl border border-[#dfe2f7] bg-[#fafbff] overflow-hidden"
-                    >
-                      <div className="p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div key={c.id} className="py-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2 text-[12px]">
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold uppercase tracking-wide ${
+                              className={`inline-flex items-center gap-1 font-semibold uppercase tracking-wide text-[11px] ${
                                 c.status === 'submitted'
-                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                  ? 'text-emerald-700'
                                   : c.status === 'failed'
-                                  ? 'bg-red-50 border-red-200 text-red-700'
-                                  : 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                                  ? 'text-red-700'
+                                  : 'text-indigo-700'
                               }`}
                             >
-                              {c.status === 'submitted' && <CheckCircle2 className="w-3 h-3" />}
+                              {c.status === 'submitted' && <CheckCircle2 className="w-3.5 h-3.5" />}
                               <span>{c.status === 'submitted' ? 'PR Sent · Marked' : c.status}</span>
                             </span>
                             {c.githubNumber ? (
-                              <span className="text-[12px] font-mono text-[#565878]">
-                                PR #{c.githubNumber}
-                              </span>
+                              <span className="font-mono text-[#565878]">· PR #{c.githubNumber}</span>
                             ) : null}
                             {linkedRepair && (
-                              <span className="text-[12px] font-mono tabular-nums text-[#565878]">
-                                <span className="text-emerald-700">+{linkedRepair.additions}</span>
+                              <span className="font-mono tabular-nums text-[#565878]">
+                                · <span className="text-emerald-700">+{linkedRepair.additions}</span>
                                 {' / '}
                                 <span className="text-red-700">-{linkedRepair.deletions}</span>
                               </span>
                             )}
                           </div>
-                          <div className="font-semibold text-[14px] text-[#17153b]">{c.title}</div>
+                          <div className="font-semibold text-[14.5px] text-[#17153b]">{c.title}</div>
                           <div className="text-[12px] font-mono text-[#6f7296]">
                             Branch: {c.branchName || c.targetBranch}
                             {c.commitSha ? ` · Commit ${c.commitSha.slice(0, 8)}` : ''}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-3 shrink-0">
                           <button
                             type="button"
                             onClick={() => setExpandedId(isOpen ? null : c.id)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#dfe2f7] text-[12px] font-semibold text-[#17153b] hover:border-[#6338f5]"
+                            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#17153b] hover:text-[#4f46e5]"
                           >
                             <span>{isOpen ? 'Hide Details' : 'Fix Code & Description'}</span>
                             {isOpen ? (
@@ -273,7 +268,7 @@ export default function FixFindingPage() {
                               href={c.githubUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#eef0fb] text-[#4f46e5] text-[12px] font-semibold hover:bg-[#e2e5fa]"
+                              className="inline-flex items-center gap-1 text-[#4f46e5] text-[12.5px] font-semibold hover:underline"
                             >
                               <span>PR #{c.githubNumber || ''}</span>
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -283,12 +278,12 @@ export default function FixFindingPage() {
                       </div>
 
                       {isOpen && (
-                        <div className="border-t border-[#e4e6f6] bg-white p-4 space-y-4">
+                        <div className="mt-4 pt-4 border-t border-[#e2e6f7] space-y-5">
                           <div>
                             <div className="text-[12px] font-semibold text-[#565878] uppercase tracking-wide mb-1.5">
                               PR Description
                             </div>
-                            <div className="p-3.5 rounded-xl bg-[#f7f8ff] border border-[#e4e6f6] drcode-prose text-[13px]">
+                            <div className="drcode-prose text-[13.5px] max-w-3xl">
                               <Markdown>{c.body || 'No description provided.'}</Markdown>
                             </div>
                           </div>
@@ -298,7 +293,7 @@ export default function FixFindingPage() {
                               <div className="text-[12px] font-semibold text-[#565878] uppercase tracking-wide mb-1">
                                 Fix Explanation
                               </div>
-                              <p className="text-[13px] text-[#353759] leading-relaxed">
+                              <p className="text-[13.5px] text-[#353759] leading-relaxed max-w-3xl">
                                 {linkedRepair.explanation}
                               </p>
                             </div>
@@ -309,9 +304,7 @@ export default function FixFindingPage() {
                               <div className="text-[12px] font-semibold text-[#565878] uppercase tracking-wide mb-1.5">
                                 Generated Diff ({linkedRepair.filePath})
                               </div>
-                              <div className="rounded-xl overflow-hidden border border-[#e4e6f6]">
-                                <DiffViewer unifiedDiff={linkedRepair.unifiedDiff} />
-                              </div>
+                              <DiffViewer unifiedDiff={linkedRepair.unifiedDiff} />
                             </div>
                           )}
 
@@ -320,7 +313,7 @@ export default function FixFindingPage() {
                               <div className="text-[12px] font-semibold text-[#565878] uppercase tracking-wide mb-1.5">
                                 Full Fixed Code
                               </div>
-                              <div className="rounded-xl overflow-hidden border border-[#e4e6f6] max-h-[380px] overflow-y-auto">
+                              <div className="max-h-[380px] overflow-y-auto">
                                 <CodeBlock
                                   code={linkedRepair.proposedContent}
                                   filePath={linkedRepair.filePath}

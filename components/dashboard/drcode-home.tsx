@@ -14,7 +14,6 @@ import {
   GitPullRequest,
   Layers,
   Loader2,
-  LogIn,
   Search,
   ShieldAlert,
   Trash2,
@@ -52,21 +51,6 @@ const SEVERITY_ORDER: Record<string, number> = {
   informational: 1,
 };
 
-function severityStyle(severity: string): string {
-  switch (severity) {
-    case 'critical':
-      return 'bg-red-50 text-red-700 border-red-200';
-    case 'high':
-      return 'bg-orange-50 text-orange-700 border-orange-200';
-    case 'medium':
-      return 'bg-amber-50 text-amber-700 border-amber-200';
-    case 'low':
-      return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-    default:
-      return 'bg-slate-50 text-slate-600 border-slate-200';
-  }
-}
-
 export function DrCodeHome() {
   const {
     user,
@@ -102,6 +86,14 @@ export function DrCodeHome() {
   const [severityFilter, setSeverityFilter] = useState('all');
   const [sectionFilter, setSectionFilter] = useState('all');
   const [queryText, setQueryText] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const preset = new URLSearchParams(window.location.search).get('url');
+    if (preset && preset.trim()) {
+      setRepoUrl(preset.trim());
+    }
+  }, []);
 
   const loadWorkspaceData = useCallback(async (uid: string) => {
     setLoadingWorkspace(true);
@@ -297,7 +289,7 @@ export function DrCodeHome() {
     <WorkspaceShell
       title="Overview"
       breadcrumb="DrCode Workspace"
-      requireAuth={false}
+      requireAuth={true}
       actions={
         githubConnected && githubUser ? (
           <Link
@@ -317,64 +309,44 @@ export function DrCodeHome() {
         )
       }
     >
-      {/* Hero Banner with smooth feathered anime illustration */}
-      <section className="dc-card rounded-3xl relative overflow-hidden p-6 sm:p-8 mb-6">
+      {/* Open Hero Section with feathered anime illustration — zero nested card boxes */}
+      <section className="dc-hero rounded-3xl relative overflow-hidden px-6 py-8 sm:px-9 sm:py-10 mb-8">
         {/* Blended decorative hero artwork on the right with smooth transparency mask */}
         <div
           aria-hidden="true"
-          className="pointer-events-none hidden md:block absolute inset-y-0 right-0 w-[340px] lg:w-[410px] select-none overflow-hidden"
+          className="pointer-events-none hidden md:block absolute inset-y-0 right-0 w-[340px] lg:w-[430px] select-none overflow-hidden"
           style={{
             WebkitMaskImage:
-              'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.32) 26%, rgba(0,0,0,0.78) 65%, rgba(0,0,0,0.45) 100%)',
+              'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.28) 26%, rgba(0,0,0,0.78) 65%, rgba(0,0,0,0.45) 100%)',
             maskImage:
-              'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.32) 26%, rgba(0,0,0,0.78) 65%, rgba(0,0,0,0.45) 100%)',
+              'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.28) 26%, rgba(0,0,0,0.78) 65%, rgba(0,0,0,0.45) 100%)',
           }}
         >
           <Image
             src="/assets/drcode/hero-art.png"
             alt=""
             fill
-            sizes="(min-width: 1024px) 410px, 340px"
+            sizes="(min-width: 1024px) 430px, 340px"
             priority
             className="object-cover object-top opacity-65 mix-blend-multiply"
             referrerPolicy="no-referrer"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-white/75 via-transparent to-white/40" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#f2f4ff]/70 via-transparent to-[#f6f5ff]/35" />
         </div>
 
         <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#eef0fb] border border-[#dce0f7] text-[12px] font-semibold text-[#4f46e5] mb-3">
-            <span>Full-Repo Audit, Code Repair &amp; Automated Pull Requests</span>
-          </div>
-          <h2 className="text-[24px] sm:text-[30px] font-bold tracking-tight text-[#17153b] leading-tight">
+          <p className="text-[12.5px] font-semibold tracking-wide text-[#4f46e5] mb-2.5">
+            Find the problems. Fix with intelligence. Contribute with confidence.
+          </p>
+          <h2 className="text-[26px] sm:text-[34px] font-bold tracking-[-0.025em] text-[#17153b] leading-[1.15] text-balance">
             Scan every code section, fix manually or with AI, and push clean PRs
           </h2>
-          <p className="text-[14.5px] text-[#565878] mt-2.5 leading-relaxed">
-            Paste any public GitHub repository to audit files across your codebase without needing a token to browse. Sign in to save results, repair any issue on its dedicated Fix &amp; Push page, and let DrCode open the branch, commit, and Pull Request automatically.
+          <p className="text-[14.5px] text-[#565878] mt-3 leading-relaxed max-w-xl">
+            Paste any public GitHub repository to audit files across your codebase. Sign in to save results, repair any issue on its dedicated Fix &amp; Push page, and open clean Pull Requests automatically.
           </p>
 
           {/* Authenticated Search/Scan Form */}
-          {authReady && !user ? (
-            <div className="mt-6 p-4 rounded-2xl bg-[#f5f6ff]/90 border border-[#dfe2f7] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <div className="text-[14px] font-semibold text-[#17153b]">
-                  Sign in required before scanning repositories
-                </div>
-                <p className="text-[12.5px] text-[#565878] mt-0.5">
-                  Sign in with Google so every scanned repository, marked problem, and push record persists to your workspace.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void signIn()}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl dc-btn-primary text-white text-[13.5px] font-semibold shrink-0"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Sign in with Google</span>
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={(e) => void handleScan(e)} className="mt-6 space-y-3">
+          <form onSubmit={(e) => void handleScan(e)} className="mt-6 space-y-3">
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-[#7c80a6] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -423,7 +395,6 @@ export function DrCodeHome() {
                 </p>
               )}
             </form>
-          )}
         </div>
       </section>
 
@@ -443,43 +414,89 @@ export function DrCodeHome() {
         </div>
       )}
 
+      {authReady && !user && (
+        <section className="mb-10">
+          <div className="grid grid-cols-1 md:grid-cols-3 border-y border-[#d5dbf2] divide-y md:divide-y-0 md:divide-x divide-[#d5dbf2]">
+            <div className="py-6 md:pr-8">
+              <div className="text-[12px] font-mono font-semibold text-[#4f46e5] mb-1.5">01 · AUDIT</div>
+              <h3 className="text-[16px] font-bold text-[#17153b] mb-1.5">Inspect every section</h3>
+              <p className="text-[13.5px] leading-relaxed text-[#565878]">
+                Paste any GitHub repository URL to scan source files, hygiene rules, architecture routes, and live OSV.dev vulnerabilities.
+              </p>
+            </div>
+            <div className="py-6 md:px-8">
+              <div className="text-[12px] font-mono font-semibold text-[#4f46e5] mb-1.5">02 · REPAIR</div>
+              <h3 className="text-[16px] font-bold text-[#17153b] mb-1.5">Fix manually or with AI</h3>
+              <p className="text-[13.5px] leading-relaxed text-[#565878]">
+                Open any marked finding inside the distraction-free Fix &amp; Push workspace to generate full-file patches and inspect unified diffs.
+              </p>
+            </div>
+            <div className="py-6 md:pl-8">
+              <div className="text-[12px] font-mono font-semibold text-[#4f46e5] mb-1.5">03 · CONTRIBUTE</div>
+              <h3 className="text-[16px] font-bold text-[#17153b] mb-1.5">Push marked Pull Requests</h3>
+              <p className="text-[13.5px] leading-relaxed text-[#565878]">
+                Fork, commit, and open real Pull Requests automatically. Every PR stays saved with its fix code and description until you confirm deletion.
+              </p>
+            </div>
+          </div>
+
+          <div className="py-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#d5dbf2]">
+            <p className="text-[13.5px] text-[#565878]">
+              Explore public repositories or preview the open Fix &amp; Push editor before signing in.
+            </p>
+            <div className="flex flex-wrap items-center gap-6 text-[13.5px] font-semibold">
+              <Link href="/fix/test-finding?demo=1" prefetch={false} className="text-[#4f46e5] hover:underline inline-flex items-center gap-1.5">
+                <span>Try Fix &amp; Push Demo</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link href="/workspace" prefetch={false} className="text-[#17153b] hover:text-[#4f46e5]">
+                Browse Public Repo
+              </Link>
+              <Link href="/docs" prefetch={false} className="text-[#17153b] hover:text-[#4f46e5]">
+                Documentation
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
       {user && (
         <>
-          {/* Compact Workspace Metrics */}
-          <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <div className="dc-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-[12px] font-medium text-[#6f7296]">
+          {/* Open Hairline-Divided Workspace Metrics Strip */}
+          <section className="grid grid-cols-2 lg:grid-cols-4 border-y border-[#d5dbf2] divide-y lg:divide-y-0 lg:divide-x divide-[#d5dbf2] mb-10">
+            <div className="py-4 px-2 sm:px-5 first:pl-2">
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#6f7296]">
+                <FolderGit2 className="w-3.5 h-3.5 text-[#6338f5]" />
                 <span>Scanned Repositories</span>
-                <FolderGit2 className="w-4 h-4 text-[#6338f5]" />
               </div>
-              <div className="text-[24px] font-bold text-[#17153b] mt-1 tabular-nums">
+              <div className="text-[28px] font-bold tracking-tight text-[#17153b] mt-1 tabular-nums">
                 {repositories.length}
               </div>
             </div>
-            <div className="dc-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-[12px] font-medium text-[#6f7296]">
+            <div className="py-4 px-2 sm:px-5">
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#6f7296]">
+                <ShieldAlert className="w-3.5 h-3.5 text-[#6338f5]" />
                 <span>Marked Problems</span>
-                <ShieldAlert className="w-4 h-4 text-[#6338f5]" />
               </div>
-              <div className="text-[24px] font-bold text-[#17153b] mt-1 tabular-nums">
+              <div className="text-[28px] font-bold tracking-tight text-[#17153b] mt-1 tabular-nums">
                 {findings.length}
               </div>
             </div>
-            <div className="dc-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-[12px] font-medium text-[#6f7296]">
+            <div className="py-4 px-2 sm:px-5">
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#6f7296]">
+                <AlertTriangle className="w-3.5 h-3.5 text-[#6338f5]" />
                 <span>Active Repo Issues</span>
-                <AlertTriangle className="w-4 h-4 text-[#6338f5]" />
               </div>
-              <div className="text-[24px] font-bold text-[#17153b] mt-1 tabular-nums">
+              <div className="text-[28px] font-bold tracking-tight text-[#17153b] mt-1 tabular-nums">
                 {visibleFindings.length}
               </div>
             </div>
-            <div className="dc-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-[12px] font-medium text-[#6f7296]">
+            <div className="py-4 px-2 sm:px-5">
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#6f7296]">
+                <GitPullRequest className="w-3.5 h-3.5 text-[#6338f5]" />
                 <span>PRs Pushed</span>
-                <GitPullRequest className="w-4 h-4 text-[#6338f5]" />
               </div>
-              <div className="text-[24px] font-bold text-[#17153b] mt-1 tabular-nums">
+              <div className="text-[28px] font-bold tracking-tight text-[#17153b] mt-1 tabular-nums">
                 {contributions.filter((c) => c.status === 'submitted').length}
               </div>
             </div>
@@ -487,31 +504,31 @@ export function DrCodeHome() {
 
           {/* Saved Repositories & Active Section Coverage */}
           {repositories.length === 0 && !loadingWorkspace ? (
-            <section className="dc-card rounded-3xl p-8 text-center">
-              <div className="w-28 h-28 mx-auto rounded-2xl overflow-hidden bg-[#f5f6ff] border border-[#e2e5f8] flex items-center justify-center mb-4">
+            <section className="py-14 text-center">
+              <div className="w-28 h-28 mx-auto rounded-2xl overflow-hidden flex items-center justify-center mb-4">
                 <Image
                   src="/assets/drcode/sleeping-cat.png"
                   alt="No repositories scanned yet"
-                  width={104}
-                  height={104}
+                  width={112}
+                  height={112}
                   className="object-cover"
                   referrerPolicy="no-referrer"
                 />
               </div>
-              <h3 className="text-[18px] font-bold text-[#17153b]">
+              <h3 className="text-[19px] font-bold text-[#17153b]">
                 No repositories scanned yet
               </h3>
-              <p className="text-[13.5px] text-[#565878] max-w-md mx-auto mt-1.5">
+              <p className="text-[14px] text-[#565878] max-w-md mx-auto mt-1.5 leading-relaxed">
                 Enter any GitHub URL above to strictly scan every section of its codebase and list actionable findings.
               </p>
             </section>
           ) : (
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-              {/* Left Column: Saved Repositories & Section Breakdown */}
-              <div className="xl:col-span-4 space-y-5">
-                <div className="dc-card rounded-2xl p-5">
-                  <div className="flex items-center justify-between mb-3.5">
-                    <h3 className="text-[15px] font-bold text-[#17153b]">Saved Repositories</h3>
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
+              {/* Left Column: Open Hairline Lists */}
+              <div className="xl:col-span-4 space-y-8">
+                <div>
+                  <div className="flex items-center justify-between pb-2.5 border-b border-[#d5dbf2]">
+                    <h3 className="text-[14px] font-bold text-[#17153b]">Saved Repositories</h3>
                     <Link
                       href="/repositories"
                       className="text-[12.5px] font-medium text-[#4f46e5] hover:underline"
@@ -519,17 +536,15 @@ export function DrCodeHome() {
                       View all
                     </Link>
                   </div>
-                  <div className="space-y-2.5">
+                  <div className="divide-y divide-[#dce0f5]">
                     {repositories.map((repo) => {
                       const isSelected = activeRepo?.id === repo.id;
                       const repoFindingCount = findings.filter((f) => f.repoId === repo.id).length;
                       return (
                         <div
                           key={repo.id}
-                          className={`p-3 rounded-xl border transition-all ${
-                            isSelected
-                              ? 'bg-[#f4f5ff] border-[#6338f5]'
-                              : 'bg-white border-[#e4e6f6] hover:border-[#c9cef0]'
+                          className={`py-3 px-2.5 -mx-2.5 rounded-xl transition-colors ${
+                            isSelected ? 'bg-[#6338f5]/[0.08]' : 'hover:bg-white/45'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -538,10 +553,16 @@ export function DrCodeHome() {
                               onClick={() => setActiveRepoId(repo.id)}
                               className="text-left min-w-0 flex-1"
                             >
-                              <div className="text-[13.5px] font-semibold text-[#17153b] truncate">
+                              <div
+                                className={`text-[13.5px] truncate ${
+                                  isSelected
+                                    ? 'font-bold text-[#4f46e5]'
+                                    : 'font-semibold text-[#17153b]'
+                                }`}
+                              >
                                 {repo.fullName}
                               </div>
-                              <div className="text-[11.5px] text-[#6f7296] mt-0.5 flex flex-wrap items-center gap-x-2">
+                              <div className="text-[12px] text-[#6f7296] mt-0.5 flex flex-wrap items-center gap-x-2">
                                 <span>{repo.defaultBranch}</span>
                                 <span>·</span>
                                 <span className="tabular-nums">{repoFindingCount} problems</span>
@@ -556,8 +577,9 @@ export function DrCodeHome() {
                             <div className="flex items-center gap-1 shrink-0">
                               <Link
                                 href={`/preview?url=${encodeURIComponent(repo.htmlUrl)}`}
+                                prefetch={false}
                                 title="Browse & preview repository"
-                                className="p-1.5 rounded-lg text-[#565878] hover:text-[#4f46e5] hover:bg-[#eef0fb]"
+                                className="p-1.5 rounded-lg text-[#565878] hover:text-[#4f46e5] hover:bg-white/70"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </Link>
@@ -584,11 +606,11 @@ export function DrCodeHome() {
                 </div>
 
                 {activeSections.length > 0 && (
-                  <div className="dc-card rounded-2xl p-5">
-                    <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <div className="flex items-center justify-between pb-2.5 border-b border-[#d5dbf2]">
                       <div className="flex items-center gap-2">
                         <Layers className="w-4 h-4 text-[#6338f5]" />
-                        <h3 className="text-[15px] font-bold text-[#17153b]">
+                        <h3 className="text-[14px] font-bold text-[#17153b]">
                           Checked Sections
                         </h3>
                       </div>
@@ -598,11 +620,11 @@ export function DrCodeHome() {
                           onClick={() => setSectionFilter('all')}
                           className="text-[12px] font-medium text-[#4f46e5] hover:underline"
                         >
-                          Clear filter
+                          Clear
                         </button>
                       )}
                     </div>
-                    <div className="space-y-2">
+                    <div className="divide-y divide-[#dce0f5]">
                       {activeSections.map((sec) => {
                         const selected = sectionFilter === sec.section;
                         return (
@@ -612,16 +634,16 @@ export function DrCodeHome() {
                             onClick={() =>
                               setSectionFilter((prev) => (prev === sec.section ? 'all' : sec.section))
                             }
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border text-left text-[12.5px] transition-colors ${
+                            className={`w-full flex items-center justify-between px-2.5 -mx-2.5 py-2.5 rounded-lg text-left text-[12.5px] transition-colors ${
                               selected
-                                ? 'bg-[#eef0ff] border-[#6338f5] text-[#17153b]'
-                                : 'bg-[#fafbff] border-[#e6e8f8] text-[#454768] hover:border-[#c9cef0]'
+                                ? 'bg-[#6338f5]/[0.08] text-[#17153b] font-semibold'
+                                : 'text-[#454768] hover:bg-white/45'
                             }`}
                           >
                             <span className="font-mono truncate pr-2">{sec.section}</span>
                             <span className="tabular-nums shrink-0 text-[11.5px] text-[#6f7296]">
-                              {sec.filesChecked}/{sec.filesTotal} files ·{' '}
-                              <strong className="text-[#17153b]">{sec.issuesCount}</strong> issues
+                              {sec.filesChecked}/{sec.filesTotal} ·{' '}
+                              <strong className="text-[#17153b]">{sec.issuesCount}</strong>
                             </span>
                           </button>
                         );
@@ -631,10 +653,10 @@ export function DrCodeHome() {
                 )}
               </div>
 
-              {/* Right Column: Marked Problems List with Fix & Push Entry */}
-              <div className="xl:col-span-8">
-                <div className="dc-card rounded-2xl p-5 sm:p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#e4e6f6]">
+              {/* Right Column: Open Hairline Marked Problems Feed */}
+              <div className="xl:col-span-8 space-y-10">
+                <div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#d5dbf2]">
                     <div>
                       <h3 className="text-[16px] font-bold text-[#17153b]">
                         {activeRepo
@@ -657,23 +679,23 @@ export function DrCodeHome() {
                     )}
                   </div>
 
-                  {/* Filters */}
-                  <div className="flex flex-col sm:flex-row gap-2.5 py-4 border-b border-[#eef0fb]">
+                  {/* Open Filter Bar */}
+                  <div className="flex flex-col sm:flex-row gap-3 py-3 border-b border-[#dce0f5]">
                     <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 text-[#8386a6] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-[#7c80a6] absolute left-2 top-1/2 -translate-y-1/2" />
                       <input
                         type="search"
                         value={queryText}
                         onChange={(e) => setQueryText(e.target.value)}
                         placeholder="Filter problems by title, file path, or rule..."
-                        className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#f7f8fe] border border-[#e2e5f8] text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+                        className="w-full h-9 pl-8 pr-3 bg-transparent text-[13px] text-[#17153b] placeholder:text-[#868ab0] focus:outline-none"
                       />
                     </div>
                     <select
                       aria-label="Filter problems by severity"
                       value={severityFilter}
                       onChange={(e) => setSeverityFilter(e.target.value)}
-                      className="h-9 px-3 rounded-xl bg-[#f7f8fe] border border-[#e2e5f8] text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+                      className="h-9 px-2 bg-transparent border-b border-[#c5cceb] text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
                     >
                       <option value="all">All Severities</option>
                       <option value="critical">Critical</option>
@@ -699,7 +721,7 @@ export function DrCodeHome() {
                       </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#eef0fb]">
+                    <div className="divide-y divide-[#dce0f5]">
                       {visibleFindings.map((f) => {
                         const linkedPr = contributions.find(
                           (c) => c.findingId === f.id && c.status === 'submitted'
@@ -708,30 +730,35 @@ export function DrCodeHome() {
                         return (
                           <div
                             key={f.id}
-                            className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                            className="py-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-white/40 px-2.5 -mx-2.5 rounded-xl transition-colors"
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2 mb-1">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[12px] mb-1">
                                 <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold uppercase tracking-wide ${severityStyle(
-                                    f.severity
-                                  )}`}
+                                  className={`font-semibold capitalize ${
+                                    f.severity === 'critical'
+                                      ? 'text-red-700'
+                                      : f.severity === 'high'
+                                      ? 'text-orange-700'
+                                      : f.severity === 'medium'
+                                      ? 'text-amber-700'
+                                      : 'text-[#4f46e5]'
+                                  }`}
                                 >
                                   {f.severity}
                                 </span>
-                                <span className="text-[11.5px] font-medium text-[#565878] capitalize">
-                                  {f.category}
-                                </span>
-                                <span className="text-[11.5px] text-[#8386a6]">·</span>
+                                <span className="text-[#9ea3c4]">·</span>
+                                <span className="text-[#565878] capitalize">{f.category}</span>
+                                <span className="text-[#9ea3c4]">·</span>
                                 {isSent ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
-                                    <CheckCircle2 className="w-3 h-3" />
+                                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
                                     <span>
                                       PR Sent{linkedPr?.githubNumber ? ` #${linkedPr.githubNumber}` : ''}
                                     </span>
                                   </span>
                                 ) : (
-                                  <span className="text-[11.5px] text-[#6f7296] capitalize">
+                                  <span className="text-[#6f7296] capitalize">
                                     {f.status.replaceAll('_', ' ')}
                                   </span>
                                 )}
@@ -739,7 +766,8 @@ export function DrCodeHome() {
 
                               <Link
                                 href={`/fix/${f.id}`}
-                                className="text-[14.5px] font-semibold text-[#17153b] hover:text-[#4f46e5] transition-colors block"
+                                prefetch={false}
+                                className="text-[15px] font-semibold text-[#17153b] hover:text-[#4f46e5] transition-colors block"
                               >
                                 {f.title}
                               </Link>
@@ -747,7 +775,7 @@ export function DrCodeHome() {
                                 {f.filePath}
                                 {f.lineStart > 0 ? `:${f.lineStart}` : ''}
                               </div>
-                              <p className="text-[13px] text-[#565878] mt-1.5 line-clamp-2">
+                              <p className="text-[13px] text-[#565878] mt-1 line-clamp-2">
                                 {f.description}
                               </p>
                             </div>
@@ -756,14 +784,16 @@ export function DrCodeHome() {
                               {linkedPr && (
                                 <Link
                                   href={`/contributions?selected=${encodeURIComponent(linkedPr.id)}`}
-                                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[12px] font-semibold whitespace-nowrap hover:bg-emerald-100"
+                                  prefetch={false}
+                                  className="px-3 py-2 text-[12.5px] font-semibold text-emerald-700 hover:underline whitespace-nowrap"
                                 >
-                                  <span>Saved PR</span>
+                                  Saved PR
                                 </Link>
                               )}
                               <Link
                                 href={`/fix/${f.id}`}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl dc-btn-primary text-white text-[12.5px] font-semibold whitespace-nowrap"
+                                prefetch={false}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl dc-btn-primary text-white text-[12.5px] font-semibold whitespace-nowrap"
                               >
                                 <Wrench className="w-3.5 h-3.5" />
                                 <span>{isSent ? 'Open Fix' : 'Fix & Push'}</span>
@@ -774,7 +804,7 @@ export function DrCodeHome() {
                                 onClick={() => setConfirmTarget({ type: 'finding', finding: f })}
                                 title="Delete finding"
                                 aria-label={`Delete finding ${f.title}`}
-                                className="p-2 rounded-xl border border-[#e4e6f6] text-[#8386a6] hover:text-red-600 hover:border-red-200 hover:bg-red-50 disabled:opacity-50"
+                                className="p-2 rounded-xl text-[#8386a6] hover:text-red-600 hover:bg-red-50 disabled:opacity-50"
                               >
                                 {deletingFindingId === f.id ? (
                                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -791,11 +821,11 @@ export function DrCodeHome() {
                 </div>
 
                 {contributions.length > 0 && (
-                  <div className="dc-card rounded-2xl p-5 sm:p-6 mt-6">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[#e4e6f6]">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#d5dbf2]">
                       <div className="flex items-center gap-2">
                         <GitPullRequest className="w-4 h-4 text-emerald-600" />
-                        <h3 className="text-[15.5px] font-bold text-[#17153b]">
+                        <h3 className="text-[15px] font-bold text-[#17153b]">
                           Marked PR Contributions ({contributions.length})
                         </h3>
                       </div>
@@ -803,33 +833,36 @@ export function DrCodeHome() {
                         href="/contributions"
                         className="text-[12.5px] font-semibold text-[#4f46e5] hover:underline"
                       >
-                        View All Fix Code &amp; Descriptions →
+                        View All PRs →
                       </Link>
                     </div>
-                    <div className="divide-y divide-[#eef0fb]">
+                    <div className="divide-y divide-[#dce0f5]">
                       {contributions.slice(0, 5).map((c) => (
                         <div
                           key={c.id}
-                          className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/40 px-2.5 -mx-2.5 rounded-xl transition-colors"
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2 text-[11.5px] mb-1">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[12px] mb-1">
                               <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold uppercase tracking-wide ${
+                                className={`inline-flex items-center gap-1 font-semibold ${
                                   c.status === 'submitted'
-                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                                    : 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                                    ? 'text-emerald-700'
+                                    : 'text-[#4f46e5] capitalize'
                                 }`}
                               >
-                                {c.status === 'submitted' && <CheckCircle2 className="w-3 h-3" />}
+                                {c.status === 'submitted' && <CheckCircle2 className="w-3.5 h-3.5" />}
                                 <span>{c.status === 'submitted' ? 'PR Sent · Marked' : c.status}</span>
                               </span>
+                              <span className="text-[#9ea3c4]">·</span>
                               <span className="font-mono text-[#4f46e5]">{c.repoFullName}</span>
+                              <span className="text-[#9ea3c4]">·</span>
                               <span className="text-[#6f7296]">{formatRelativeTime(c.createdAt)}</span>
                             </div>
                             <Link
                               href={`/contributions?selected=${encodeURIComponent(c.id)}`}
-                              className="text-[14px] font-semibold text-[#17153b] hover:text-[#4f46e5] block truncate"
+                              prefetch={false}
+                              className="text-[14.5px] font-semibold text-[#17153b] hover:text-[#4f46e5] block truncate"
                             >
                               {c.title}
                             </Link>
@@ -839,10 +872,11 @@ export function DrCodeHome() {
                               </p>
                             )}
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-3 shrink-0">
                             <Link
                               href={`/contributions?selected=${encodeURIComponent(c.id)}`}
-                              className="px-3 py-1.5 rounded-lg bg-[#f5f6ff] border border-[#dfe2f7] text-[12px] font-semibold text-[#17153b] hover:border-[#6338f5]"
+                              prefetch={false}
+                              className="text-[12.5px] font-semibold text-[#4f46e5] hover:underline whitespace-nowrap"
                             >
                               Fix Code &amp; Description
                             </Link>
@@ -851,7 +885,7 @@ export function DrCodeHome() {
                                 href={c.githubUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                                className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-emerald-700 hover:underline whitespace-nowrap"
                               >
                                 <span>#{c.githubNumber || 'PR'}</span>
                                 <ExternalLink className="w-3 h-3" />

@@ -56,20 +56,20 @@ export default function IntegrationsPage() {
 
   return (
     <WorkspaceShell title="Integrations" breadcrumb="DrCode Workspace">
-      <div className="max-w-3xl space-y-6">
-        {/* GitHub OAuth & Account Card */}
-        <section className="dc-card rounded-2xl p-6 space-y-5">
+      <div className="max-w-3xl divide-y divide-[#d5dbf2]">
+        {/* GitHub OAuth & Account Section */}
+        <section className="py-7 first:pt-2 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#17153b] text-white flex items-center justify-center shrink-0">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#17153b] text-white flex items-center justify-center shrink-0">
                 <Github className="w-5 h-5" />
               </div>
               <div>
                 <h2 className="text-[17px] font-bold text-[#17153b]">
                   GitHub Account Connection
                 </h2>
-                <p className="text-[13px] text-[#565878]">
-                  Required only when pushing commits, creating forks, and opening Pull Requests from Fix &amp; Push.
+                <p className="text-[13.5px] text-[#565878] mt-0.5 leading-relaxed">
+                  Used when pushing commits, creating forks, and opening Pull Requests from Fix &amp; Push.
                 </p>
               </div>
             </div>
@@ -79,7 +79,7 @@ export default function IntegrationsPage() {
                 type="button"
                 disabled={disconnecting}
                 onClick={() => setConfirmDisconnectOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-200 bg-white text-[13px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-200 bg-white/80 text-[13px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 shrink-0"
               >
                 <Unplug className="w-4 h-4" />
                 <span>{disconnecting ? 'Disconnecting...' : 'Disconnect GitHub'}</span>
@@ -90,15 +90,15 @@ export default function IntegrationsPage() {
           </div>
 
           {githubConnected && githubUser ? (
-            <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-4">
+            <div className="py-3.5 border-y border-emerald-200/80 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 {githubUser.avatarUrl && (
                   <Image
                     src={githubUser.avatarUrl}
                     alt={githubUser.login}
-                    width={40}
-                    height={40}
-                    className="rounded-full border border-emerald-200 shrink-0"
+                    width={38}
+                    height={38}
+                    className="rounded-full shrink-0"
                     referrerPolicy="no-referrer"
                   />
                 )}
@@ -110,7 +110,7 @@ export default function IntegrationsPage() {
                       {githubUser.name ? ` (${githubUser.name})` : ''}
                     </span>
                   </div>
-                  <div className="text-[12px] text-emerald-800">
+                  <div className="text-[12.5px] text-emerald-800">
                     Ready to fork, branch, commit fixes, and open Pull Requests automatically.
                   </div>
                 </div>
@@ -126,61 +126,59 @@ export default function IntegrationsPage() {
               </a>
             </div>
           ) : (
-            <div className="p-4 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-[13px] text-[#454768]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <div className="text-[13.5px] text-[#565878]">
                 {githubOAuthConfigured
                   ? 'Connect with GitHub OAuth above, or add a Personal Access Token directly in Settings.'
                   : 'Use a Personal Access Token in Settings to push PRs immediately, or configure GitHub OAuth using the callback URL below.'}
               </div>
               <Link
                 href="/settings"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#d7dbf2] text-[12.5px] font-semibold text-[#17153b] hover:border-[#6338f5] shrink-0"
+                className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#4f46e5] hover:underline shrink-0"
               >
-                <KeyRound className="w-3.5 h-3.5 text-[#6338f5]" />
-                <span>Add Token in Settings</span>
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Add Token in Settings →</span>
               </Link>
             </div>
           )}
         </section>
 
         {/* Production Domain & OAuth Callback Configuration */}
-        <section className="dc-card rounded-2xl p-6 space-y-4">
+        <section className="py-7 space-y-5">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#eef0fb] border border-[#dce0f7] flex items-center justify-center shrink-0">
-              <Globe className="w-5 h-5 text-[#4f46e5]" />
-            </div>
+            <Globe className="w-5 h-5 text-[#4f46e5] mt-0.5 shrink-0" />
             <div>
-              <h2 className="text-[16px] font-bold text-[#17153b]">
+              <h2 className="text-[16.5px] font-bold text-[#17153b]">
                 Production Domain &amp; GitHub OAuth Callback
               </h2>
-              <p className="text-[13px] text-[#565878] mt-0.5">
+              <p className="text-[13.5px] text-[#565878] mt-1 leading-relaxed">
                 Configure this exact production URL in your GitHub OAuth App settings and Vercel deployment environment so authentication redirects to your live domain.
               </p>
             </div>
           </div>
 
-          <div className="space-y-3 pt-1">
-            <div>
-              <div className="text-[12px] font-semibold text-[#565878] mb-1">
+          <div className="divide-y divide-[#dce0f5]">
+            <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="text-[12.5px] font-semibold text-[#565878]">
                 Production App Domain
-              </div>
-              <div className="px-3.5 py-2.5 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] font-mono text-[13px] text-[#17153b]">
+              </span>
+              <code className="font-mono text-[13px] text-[#17153b]">
                 {PRODUCTION_DOMAIN}
-              </div>
+              </code>
             </div>
 
-            <div>
-              <div className="text-[12px] font-semibold text-[#565878] mb-1">
+            <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span className="text-[12.5px] font-semibold text-[#565878] shrink-0">
                 Authorization Callback URL
-              </div>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] font-mono text-[13px] text-[#17153b] overflow-x-auto">
+              </span>
+              <div className="flex items-center gap-2 min-w-0">
+                <code className="font-mono text-[13px] text-[#17153b] overflow-x-auto">
                   {PRODUCTION_CALLBACK_URL}
                 </code>
                 <button
                   type="button"
                   onClick={() => void handleCopyCallback()}
-                  className="h-10 px-3.5 rounded-xl bg-white border border-[#d7dbf2] hover:border-[#6338f5] text-[12.5px] font-semibold text-[#17153b] inline-flex items-center gap-1.5 shrink-0"
+                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#4f46e5] hover:underline shrink-0"
                 >
                   {copiedCallback ? (
                     <>

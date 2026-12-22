@@ -428,45 +428,46 @@ export function FixAndPushPanel({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Finding Brief Card */}
-      <section className="dc-card rounded-2xl p-5 sm:p-6">
+    <div className="divide-y divide-[#d5dbf2]">
+      {/* Finding Brief Header */}
+      <section className="pb-7">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2 text-[12px]">
-              <span className="px-2.5 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 font-semibold text-indigo-700 uppercase">
+          <div className="space-y-2 max-w-3xl">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+              <span className="font-semibold text-indigo-700 uppercase tracking-wide text-[11.5px]">
                 {finding.severity}
               </span>
+              <span className="text-[#9295b5]">·</span>
               <span className="text-[#565878] font-medium capitalize">{finding.category}</span>
-              <span className="text-[#8386a6]">·</span>
+              <span className="text-[#9295b5]">·</span>
               <span className="font-mono text-[#4f46e5]">{finding.repoFullName}</span>
-              <span className="text-[#8386a6]">·</span>
+              <span className="text-[#9295b5]">·</span>
               <span className="font-mono text-[#565878]">
                 {finding.filePath}
                 {finding.lineStart > 0 ? `:${finding.lineStart}` : ''}
               </span>
             </div>
-            <h2 className="text-[19px] font-bold text-[#17153b]">{finding.title}</h2>
-            <p className="text-[13.5px] text-[#454768] leading-relaxed">{finding.description}</p>
+            <h2 className="text-[21px] font-bold tracking-tight text-[#17153b]">{finding.title}</h2>
+            <p className="text-[14px] text-[#454768] leading-relaxed">{finding.description}</p>
             {finding.suggestedFix && (
-              <p className="text-[12.5px] text-[#4f46e5] bg-[#f5f6ff] border border-[#dfe2f7] rounded-xl px-3 py-2 mt-2">
+              <p className="text-[13px] text-[#4f46e5] pl-3 border-l-2 border-[#6338f5]/60 mt-2">
                 <strong>Recommended remediation:</strong> {finding.suggestedFix}
               </p>
             )}
           </div>
 
-          <div className="flex flex-col items-start md:items-end gap-2 shrink-0">
-            <div className="text-[12px] text-[#565878]">
+          <div className="flex flex-col items-start md:items-end gap-1.5 shrink-0">
+            <div className="text-[12.5px] text-[#565878]">
               Target branch: <span className="font-mono font-semibold text-[#17153b]">{targetBranch}</span>
             </div>
             {githubConnected && githubUser ? (
-              <span className="text-[12px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium">
+              <span className="text-[12.5px] text-emerald-700 font-semibold">
                 Ready to push as @{githubUser.login}
               </span>
             ) : (
               <Link
                 href="/settings"
-                className="text-[12px] text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg font-medium hover:bg-amber-100"
+                className="text-[12.5px] text-amber-800 font-semibold underline underline-offset-2 hover:text-amber-900"
               >
                 Add GitHub token in Settings to push
               </Link>
@@ -475,76 +476,80 @@ export function FixAndPushPanel({
         </div>
       </section>
 
-      {error && (
-        <div
-          role="alert"
-          className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-[13.5px] text-red-800 flex items-start gap-2.5"
-        >
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
+      {(error || pushResult) && (
+        <div className="py-5 space-y-4">
+          {error && (
+            <div
+              role="alert"
+              className="px-4 py-3 rounded-xl bg-red-50/90 border border-red-200/80 text-[13.5px] text-red-800 flex items-start gap-2.5"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {pushResult && (
+            <section className="pl-4 border-l-2 border-emerald-500 py-1 text-emerald-950 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-[15px]">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                <span>
+                  Committed and Pull Request #{pushResult.githubNumber} opened on GitHub
+                </span>
+              </div>
+              <div className="text-[13px] flex flex-wrap items-center gap-4 pt-1">
+                {pushResult.commitUrl && pushResult.commitSha && (
+                  <a
+                    href={pushResult.commitUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-mono text-emerald-800 underline"
+                  >
+                    <GitCommit className="w-3.5 h-3.5" />
+                    <span>Commit {pushResult.commitSha.slice(0, 8)}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                {pushResult.githubUrl && (
+                  <a
+                    href={pushResult.githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 underline"
+                  >
+                    <GitPullRequest className="w-3.5 h-3.5" />
+                    <span>View Pull Request on GitHub</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                {pushResult.branchName && (
+                  <span className="font-mono text-[12px] text-emerald-700">
+                    Branch: {pushResult.branchName}
+                    {pushResult.usedFork ? ' (via fork)' : ''}
+                  </span>
+                )}
+                <Link
+                  href={
+                    pushResult.savedContributionId
+                      ? `/contributions?selected=${encodeURIComponent(pushResult.savedContributionId)}`
+                      : '/contributions'
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 text-white text-[12px] font-semibold hover:bg-emerald-700 transition-colors"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Saved as Marked PR — View Fix &amp; Description</span>
+                </Link>
+              </div>
+            </section>
+          )}
         </div>
       )}
 
-      {pushResult && (
-        <section className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-2">
-          <div className="flex items-center gap-2 font-bold text-[15px]">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            <span>
-              Committed and Pull Request #{pushResult.githubNumber} opened on GitHub
-            </span>
-          </div>
-          <div className="text-[13px] flex flex-wrap items-center gap-4 pt-1">
-            {pushResult.commitUrl && pushResult.commitSha && (
-              <a
-                href={pushResult.commitUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 font-mono text-emerald-800 underline"
-              >
-                <GitCommit className="w-3.5 h-3.5" />
-                <span>Commit {pushResult.commitSha.slice(0, 8)}</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-            {pushResult.githubUrl && (
-              <a
-                href={pushResult.githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 underline"
-              >
-                <GitPullRequest className="w-3.5 h-3.5" />
-                <span>View Pull Request on GitHub</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-            {pushResult.branchName && (
-              <span className="font-mono text-[12px] text-emerald-700">
-                Branch: {pushResult.branchName}
-                {pushResult.usedFork ? ' (via fork)' : ''}
-              </span>
-            )}
-            <Link
-              href={
-                pushResult.savedContributionId
-                  ? `/contributions?selected=${encodeURIComponent(pushResult.savedContributionId)}`
-                  : '/contributions'
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 text-white text-[12px] font-semibold hover:bg-emerald-700 transition-colors"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Saved as Marked PR — View Fix &amp; Description</span>
-            </Link>
-          </div>
-        </section>
-      )}
-
       {/* Step 1: AI Fix or Manual Edit */}
-      <section className="dc-card rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#e4e6f6] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <section className="py-7 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <FileCode2 className="w-4 h-4 text-[#6338f5]" />
-            <h3 className="text-[15px] font-bold text-[#17153b]">
+            <h3 className="text-[16px] font-bold text-[#17153b]">
               Code Editor &amp; Live Diff
             </h3>
             {hasChanges && (
@@ -554,29 +559,31 @@ export function FixAndPushPanel({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setEditorTab('code')}
-              className={`px-3 py-1.5 rounded-lg text-[12.5px] font-semibold transition-colors ${
-                editorTab === 'code'
-                  ? 'bg-[#eef0ff] text-[#4f46e5]'
-                  : 'text-[#565878] hover:bg-[#f5f6ff]'
-              }`}
-            >
-              Edit Manually
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditorTab('diff')}
-              className={`px-3 py-1.5 rounded-lg text-[12.5px] font-semibold transition-colors ${
-                editorTab === 'diff'
-                  ? 'bg-[#eef0ff] text-[#4f46e5]'
-                  : 'text-[#565878] hover:bg-[#f5f6ff]'
-              }`}
-            >
-              View Diff
-            </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-4 border-b border-transparent">
+              <button
+                type="button"
+                onClick={() => setEditorTab('code')}
+                className={`pb-1 text-[13px] font-semibold transition-colors border-b-2 ${
+                  editorTab === 'code'
+                    ? 'border-[#6338f5] text-[#4f46e5]'
+                    : 'border-transparent text-[#565878] hover:text-[#17153b]'
+                }`}
+              >
+                Edit Manually
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditorTab('diff')}
+                className={`pb-1 text-[13px] font-semibold transition-colors border-b-2 ${
+                  editorTab === 'diff'
+                    ? 'border-[#6338f5] text-[#4f46e5]'
+                    : 'border-transparent text-[#565878] hover:text-[#17153b]'
+                }`}
+              >
+                View Diff
+              </button>
+            </div>
             <button
               type="button"
               disabled={generatingFix || loadingFile}
@@ -599,19 +606,19 @@ export function FixAndPushPanel({
         </div>
 
         {/* Optional guidance input for AI fix */}
-        <div className="px-5 py-3 bg-[#f8f9ff] border-b border-[#eceefa] flex flex-col sm:flex-row sm:items-center gap-2.5">
-          <Wrench className="w-4 h-4 text-[#6338f5] shrink-0 hidden sm:block" />
+        <div className="flex items-center gap-2.5 border-b border-[#d5dbf2] pb-2">
+          <Wrench className="w-4 h-4 text-[#6338f5] shrink-0" />
           <input
             type="text"
             value={guidance}
             onChange={(e) => setGuidance(e.target.value)}
             placeholder="Optional guidance for Fix with AI (e.g. validate input with zod before DB write)..."
-            className="flex-1 h-9 px-3 rounded-xl bg-white border border-[#dce0f7] text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+            className="flex-1 h-8 bg-transparent text-[13.5px] text-[#17153b] placeholder:text-[#8386a6] focus:outline-none"
           />
         </div>
 
         {loadingFile ? (
-          <div className="py-16 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
+          <div className="py-14 text-center text-[13.5px] text-[#6f7296] flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span>Loading source file from GitHub...</span>
           </div>
@@ -619,7 +626,7 @@ export function FixAndPushPanel({
           hasChanges ? (
             <DiffViewer unifiedDiff={diffResult.unifiedDiff} />
           ) : (
-            <div className="p-8 text-center text-[13.5px] text-[#6f7296]">
+            <div className="py-10 text-center text-[13.5px] text-[#6f7296] border-y border-[#d5dbf2]">
               No line changes yet. Click <strong>Fix with AI</strong> or switch to{' '}
               <strong>Edit Manually</strong> to modify the file.
             </div>
@@ -633,18 +640,18 @@ export function FixAndPushPanel({
               setFixMethod('manual');
             }}
             spellCheck={false}
-            rows={18}
-            className="w-full p-4 font-mono text-[12.5px] leading-relaxed bg-[#fcfdff] text-[#17153b] focus:outline-none resize-y"
+            rows={13}
+            className="w-full p-4 font-mono text-[12.5px] leading-relaxed bg-white/75 border-y border-[#d5dbf2] text-[#17153b] focus:outline-none focus:bg-white resize-y"
           />
         )}
 
         {explanation && (
-          <div className="px-5 py-3.5 bg-[#f6f7ff] border-t border-[#e4e6f6] text-[13px] text-[#2d2f52] space-y-1">
+          <div className="pl-3.5 border-l-2 border-[#6338f5]/50 text-[13.5px] text-[#2d2f52] space-y-1 max-w-3xl">
             <div>
               <strong>Patch Summary:</strong> {explanation}
             </div>
             {reviewerNotes && (
-              <div className="text-[12px] text-[#565878]">
+              <div className="text-[12.5px] text-[#565878]">
                 <strong>Review Check ({reviewerVerdict}):</strong> {reviewerNotes}
               </div>
             )}
@@ -653,13 +660,13 @@ export function FixAndPushPanel({
       </section>
 
       {/* Step 2: Auto-Written Pull Request & One-Tap Push */}
-      <section className="dc-card rounded-2xl p-5 sm:p-6 space-y-4">
+      <section className="pt-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-[16px] font-bold text-[#17153b]">
               Pull Request &amp; One-Tap Push
             </h3>
-            <p className="text-[12.5px] text-[#565878] mt-0.5">
+            <p className="text-[13px] text-[#565878] mt-0.5 max-w-2xl">
               Leave Pull Request details blank or auto-generate them — tapping Push automatically generates the PR summary, forks if needed, commits the file, and opens the PR.
             </p>
           </div>
@@ -668,7 +675,7 @@ export function FixAndPushPanel({
             type="button"
             disabled={generatingPr || !hasChanges}
             onClick={() => void handleGeneratePrOnly()}
-            className="px-3.5 py-2 rounded-xl border border-[#d7dbf2] bg-white hover:border-[#6338f5] text-[12.5px] font-semibold text-[#17153b] inline-flex items-center gap-1.5 disabled:opacity-50 shrink-0"
+            className="px-3.5 py-2 rounded-xl border border-[#d5dbf2] bg-white/75 hover:border-[#6338f5] text-[12.5px] font-semibold text-[#17153b] inline-flex items-center gap-1.5 disabled:opacity-50 shrink-0"
           >
             {generatingPr ? (
               <>
@@ -684,7 +691,7 @@ export function FixAndPushPanel({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label className="block text-[12px] font-semibold text-[#565878] mb-1">
               Pull Request Title
@@ -693,7 +700,7 @@ export function FixAndPushPanel({
               type="text"
               value={prTitle}
               onChange={(e) => setPrTitle(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-white border border-[#d7dbf2] text-[13.5px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+              className="w-full h-10 px-0 bg-transparent border-b border-[#c9d0ec] text-[14px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
             />
           </div>
           <div>
@@ -704,13 +711,13 @@ export function FixAndPushPanel({
               type="text"
               value={branchName}
               onChange={(e) => setBranchName(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-white border border-[#d7dbf2] font-mono text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+              className="w-full h-10 px-0 bg-transparent border-b border-[#c9d0ec] font-mono text-[13.5px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-[12px] font-semibold text-[#565878] mb-1">
+          <label className="block text-[12px] font-semibold text-[#565878] mb-1.5">
             Pull Request Description (auto-written on Push if left empty)
           </label>
           <textarea
@@ -718,12 +725,12 @@ export function FixAndPushPanel({
             onChange={(e) => setPrBody(e.target.value)}
             rows={5}
             placeholder="AI will automatically write a complete Markdown PR description referencing the problem, root cause, and diff when you tap Push..."
-            className="w-full p-3 rounded-xl bg-white border border-[#d7dbf2] text-[13px] text-[#17153b] focus:outline-none focus:border-[#6338f5]"
+            className="w-full p-3.5 rounded-xl bg-white/75 border border-[#d5dbf2] text-[13.5px] text-[#17153b] focus:outline-none focus:border-[#6338f5] focus:bg-white"
           />
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#e4e6f6]">
-          <div className="text-[12.5px] text-[#565878]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+          <div className="text-[13px] text-[#565878]">
             {hasChanges
               ? `Ready to commit ${finding.filePath} (+${diffResult.additions} / -${diffResult.deletions}) to ${targetBranch}.`
               : 'Modify code manually or run Fix with AI to enable Push.'}

@@ -336,6 +336,58 @@ export async function updateRepository(
   }
 }
 
+export interface SaveDiscoveredRepositoryInput {
+  owner: string;
+  name: string;
+  fullName: string;
+  htmlUrl: string;
+  description?: string;
+  defaultBranch?: string;
+  commitSha?: string;
+  primaryLanguage?: string;
+  languages?: string[];
+  stars?: number;
+  visibility?: 'public' | 'private';
+}
+
+export async function saveDiscoveredRepository(
+  uid: string,
+  input: SaveDiscoveredRepositoryInput
+): Promise<{ id: string; created: boolean }> {
+  const normalizedFull = clip(input.fullName, 240);
+  const existingList = await listRepositories(uid);
+  const existing =
+    existingList.find((r) => r.fullName.toLowerCase() === normalizedFull.toLowerCase()) ?? null;
+  if (existing) {
+    await updateRepository(existing.id, {
+      description: input.description ?? existing.description,
+      defaultBranch: input.defaultBranch || existing.defaultBranch || 'main',
+      primaryLanguage: input.primaryLanguage ?? existing.primaryLanguage,
+      languages:
+        input.languages && input.languages.length > 0 ? input.languages : existing.languages,
+      stars: typeof input.stars === 'number' ? input.stars : existing.stars,
+    });
+    return { id: existing.id, created: false };
+  }
+
+  const id = await createRepository(uid, {
+    owner: input.owner,
+    name: input.name,
+    fullName: normalizedFull,
+    htmlUrl: input.htmlUrl,
+    description: input.description || '',
+    defaultBranch: input.defaultBranch || 'main',
+    commitSha: input.commitSha || 'HEAD',
+    primaryLanguage: input.primaryLanguage || '',
+    languages: input.languages || (input.primaryLanguage ? [input.primaryLanguage] : []),
+    stars: typeof input.stars === 'number' ? input.stars : 0,
+    visibility: input.visibility === 'private' ? 'private' : 'public',
+    fileCount: 0,
+    lastScanAt: '',
+  });
+  return { id, created: true };
+}
+
 export async function deleteRepository(repoId: string) {
   try {
     await deleteDoc(doc(db, 'repositories', repoId));

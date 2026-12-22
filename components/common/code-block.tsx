@@ -27,16 +27,16 @@ export function CodeBlock({
   const lines = code.split(/\r?\n/);
 
   return (
-    <div className="w-full border-t border-b border-[#e6e8ec] bg-[#fafbfc]">
+    <div className="w-full border-t border-b border-[#d5dbf2] bg-white/70">
       {filePath && (
-        <div className="flex items-center justify-between px-4 py-2 border-b border-[#e6e8ec] text-[12px] text-[#5a6270]">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-[#d5dbf2] text-[12px] text-[#565878] bg-[#f4f5ff]/70">
           <span className="font-mono truncate">{filePath}</span>
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="flex items-center gap-1.5 text-[#5a6270] hover:text-[#111318] transition-colors whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 text-[#565878] hover:text-[#17153b] transition-colors whitespace-nowrap shrink-0"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-[#15803d]" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
         </div>
@@ -49,10 +49,10 @@ export function CodeBlock({
             <div
               key={idx}
               className={`flex whitespace-pre px-4 ${
-                isHighlighted ? 'bg-[#fef9c3] text-[#111318]' : 'text-[#252b34]'
+                isHighlighted ? 'bg-amber-100/80 text-[#17153b]' : 'text-[#2b2950]'
               }`}
             >
-              <span className="select-none w-10 shrink-0 text-right pr-3 text-[#9aa2af] tabular-nums">
+              <span className="select-none w-10 shrink-0 text-right pr-3 text-[#9295b5] tabular-nums">
                 {lineNo}
               </span>
               <span className="flex-1 min-w-0">{line || ' '}</span>

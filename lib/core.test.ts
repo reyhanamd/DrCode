@@ -22,6 +22,15 @@ import {
   isModelUnavailableError,
   stripThinkingBlocks,
 } from './nvidia-ai';
+import {
+  buildDiscoverySearchQuery,
+  extractTopTopics,
+  formatCompactNumber,
+  normalizeGitHubRepo,
+  sanitizeLanguageFilter,
+  sanitizeSearchQuery,
+  sanitizeTopicSlug,
+} from './github-trending';
 
 test('parseGitHubUrl accepts valid URLs and shorthand and rejects unsafe hosts', () => {
   const fromUrl = parseGitHubUrl('https://github.com/vercel/next.js/');
@@ -165,4 +174,60 @@ test('nvidia-ai helpers resolve live defaults, guard EOL models, strip think tag
     '<think>checking...</think>\nHere is JSON:\n```json\n{"ok":true}\n```'
   );
   assert.deepEqual(parsed, { ok: true });
+});
+
+test('github-trending helpers sanitize inputs, build search queries, normalize repos, and format counts', () => {
+  assert.equal(sanitizeTopicSlug('NextJS!'), 'all');
+  assert.equal(sanitizeTopicSlug('Machine-Learning'), 'machine-learning');
+  assert.equal(sanitizeLanguageFilter('All Languages'), '');
+  assert.equal(sanitizeLanguageFilter('TypeScript'), 'TypeScript');
+  assert.equal(sanitizeSearchQuery('react\n<script>'), 'react script');
+
+  const fixedNow = new Date('2026-12-22T00:00:00.000Z');
+  const trending = buildDiscoverySearchQuery({
+    mode: 'trending',
+    period: 'week',
+    topic: 'ai',
+    language: 'Python',
+    query: 'agent',
+    now: fixedNow,
+  });
+  assert.equal(trending.sort, 'stars');
+  assert.equal(trending.q.includes('topic:ai'), true);
+  assert.equal(trending.q.includes('language:"Python"'), true);
+  assert.equal(trending.q.includes('created:>=2026-12-15'), true);
+
+  const contribute = buildDiscoverySearchQuery({
+    mode: 'contribute',
+    period: 'week',
+    topic: 'all',
+    language: '',
+    query: '',
+    now: fixedNow,
+  });
+  assert.equal(contribute.q.includes('good-first-issues:>1'), true);
+
+  const normalized = normalizeGitHubRepo({
+    id: 42,
+    name: 'drcode',
+    full_name: 'octocat/drcode',
+    description: 'Audit and repair code.',
+    html_url: 'https://github.com/octocat/drcode',
+    stargazers_count: 15200,
+    forks_count: 1200,
+    open_issues_count: 19,
+    topics: ['ai', 'devtools', 'ai'],
+    language: 'TypeScript',
+    license: { spdx_id: 'MIT' },
+    owner: { login: 'octocat', avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4' },
+  });
+  assert.ok(normalized);
+  assert.equal(normalized.fullName, 'octocat/drcode');
+  assert.equal(normalized.license, 'MIT');
+  assert.equal(normalizeGitHubRepo({ id: 99, full_name: 'evil/x', html_url: 'https://evil.example/x' }), null);
+
+  assert.deepEqual(extractTopTopics([normalized]), ['ai', 'devtools']);
+  assert.equal(formatCompactNumber(15200), '15.2k');
+  assert.equal(formatCompactNumber(1500000), '1.5m');
+  assert.equal(formatCompactNumber(420), '420');
 });

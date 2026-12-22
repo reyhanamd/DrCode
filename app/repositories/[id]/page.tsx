@@ -285,7 +285,7 @@ export default function RepositoryDetailPage() {
             type="button"
             onClick={() => void handleRunScan()}
             disabled={scanning}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-medium text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white dc-btn-primary rounded-xl transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
           >
             <Play className="w-3.5 h-3.5" />
             <span>{scanning ? 'Scanning...' : 'Run Full Scan'}</span>
@@ -294,39 +294,39 @@ export default function RepositoryDetailPage() {
       }
     >
       <div className="mb-5">
-        <Link href="/repositories" className="inline-flex items-center gap-1.5 text-[13px] text-[#5a6270] hover:text-[#111318]">
+        <Link href="/repositories" prefetch={false} className="inline-flex items-center gap-1.5 text-[13px] text-[#565878] hover:text-[#17153b]">
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>All repositories</span>
         </Link>
       </div>
 
       {error && (
-        <div className="mb-6 pb-4 border-b border-[#fecaca] text-[13.5px] text-[#b91c1c]">{error}</div>
+        <div className="mb-6 pb-4 border-b border-red-200 text-[13.5px] text-red-700">{error}</div>
       )}
 
       {loading && !repo ? (
-        <p className="py-10 text-[14px] text-[#7c8594]">Fetching live repository metadata...</p>
+        <p className="py-10 text-[14px] text-[#6f7296]">Fetching live repository metadata...</p>
       ) : repo ? (
         <>
           {/* Header Metadata — flat open layout */}
-          <section className="pb-6 border-b border-[#e6e8ec] flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <section className="pb-6 border-b border-[#d5dbf2] flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="text-[24px] font-semibold tracking-tight text-[#111318]">{repo.fullName}</h2>
+                <h2 className="text-[24px] font-bold tracking-tight text-[#17153b]">{repo.fullName}</h2>
                 <a
                   href={repo.htmlUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#7c8594] hover:text-[#111318]"
+                  className="text-[#6f7296] hover:text-[#17153b]"
                   aria-label="Open on GitHub"
                 >
                   <ExternalLink className="w-4 h-4" />
                 </a>
               </div>
               {repo.description && (
-                <p className="text-[14.5px] text-[#5a6270] mt-1.5 max-w-2xl">{repo.description}</p>
+                <p className="text-[14.5px] text-[#565878] mt-1.5 max-w-2xl">{repo.description}</p>
               )}
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#5a6270] tabular-nums">
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#565878] tabular-nums">
                 <span className="font-mono">{repo.commitSha.slice(0, 7)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{repo.fileCount} files</span>
@@ -345,7 +345,7 @@ export default function RepositoryDetailPage() {
 
             {branches.length > 0 && (
               <div className="shrink-0">
-                <label htmlFor="branch-select" className="block text-[11.5px] text-[#7c8594] mb-1">
+                <label htmlFor="branch-select" className="block text-[11.5px] text-[#6f7296] mb-1">
                   Branch
                 </label>
                 <select
@@ -355,7 +355,7 @@ export default function RepositoryDetailPage() {
                     setSelectedBranch(e.target.value);
                     void loadSnapshot(e.target.value);
                   }}
-                  className="text-[13px] font-mono bg-[#fafbfc] border-b border-[#d2d6dd] py-1.5 pr-6 focus:outline-none focus:border-[#1d4ed8]"
+                  className="text-[13px] font-mono bg-transparent border-b border-[#c9d0ec] py-1.5 pr-6 text-[#17153b] focus:outline-none focus:border-[#6338f5]"
                 >
                   {branches.map((b) => (
                     <option key={b.name} value={b.name}>
@@ -369,11 +369,11 @@ export default function RepositoryDetailPage() {
 
           {/* Active scan progress */}
           {(scanning || liveLogs.length > 0) && (
-            <section className="py-5 border-b border-[#e6e8ec] bg-[#fafbfc] px-4 -mx-4">
-              <div className="text-[13px] font-medium text-[#111318] mb-2">
+            <section className="py-5 border-b border-[#d5dbf2] bg-white/40 px-4 -mx-4">
+              <div className="text-[13px] font-semibold text-[#17153b] mb-2">
                 {scanning ? scanStage : 'Latest scan execution log'}
               </div>
-              <div className="font-mono text-[12px] text-[#444c58] space-y-1 max-h-48 overflow-y-auto">
+              <div className="font-mono text-[12px] text-[#454768] space-y-1 max-h-48 overflow-y-auto">
                 {liveLogs.map((line, i) => (
                   <div key={i}>{line}</div>
                 ))}
@@ -382,7 +382,7 @@ export default function RepositoryDetailPage() {
           )}
 
           {/* Underline tabs */}
-          <div className="flex items-center gap-6 border-b border-[#e6e8ec] mt-4 overflow-x-auto">
+          <div className="flex items-center gap-6 border-b border-[#d5dbf2] mt-4 overflow-x-auto">
             {[
               { id: 'overview', label: 'Analysis summary' },
               { id: 'architecture', label: 'Architecture & tests' },
@@ -393,10 +393,10 @@ export default function RepositoryDetailPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id as 'overview' | 'architecture' | 'files' | 'scans')}
-                className={`py-3 text-[13.5px] font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
+                className={`py-3 text-[13.5px] font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
                   activeTab === t.id
-                    ? 'border-[#1d4ed8] text-[#111318]'
-                    : 'border-transparent text-[#5a6270] hover:text-[#111318]'
+                    ? 'border-[#6338f5] text-[#4f46e5]'
+                    : 'border-transparent text-[#565878] hover:text-[#17153b]'
                 }`}
               >
                 {t.label}
@@ -407,32 +407,33 @@ export default function RepositoryDetailPage() {
           {activeTab === 'overview' && (
             <div className="py-8 grid grid-cols-1 lg:grid-cols-12 gap-12">
               <div className="lg:col-span-7">
-                <div className="flex items-baseline justify-between pb-3 border-b border-[#e6e8ec]">
-                  <h3 className="text-[16px] font-semibold text-[#111318]">Latest findings</h3>
-                  <Link href={`/findings?repo=${repo.id}`} className="text-[13px] text-[#1d4ed8] hover:underline">
+                <div className="flex items-baseline justify-between pb-3 border-b border-[#d5dbf2]">
+                  <h3 className="text-[16px] font-bold text-[#17153b]">Latest findings</h3>
+                  <Link href={`/findings?repo=${repo.id}`} prefetch={false} className="text-[13px] font-semibold text-[#4f46e5] hover:underline">
                     Open all findings
                   </Link>
                 </div>
                 {findings.length === 0 ? (
-                  <p className="py-8 text-[14px] text-[#7c8594]">
+                  <p className="py-8 text-[14px] text-[#6f7296]">
                     No findings recorded yet. Click Run Full Scan to analyze real files and dependencies.
                   </p>
                 ) : (
-                  <div className="divide-y divide-[#e6e8ec]">
+                  <div className="divide-y divide-[#d5dbf2]">
                     {findings.slice(0, 12).map((f) => (
                       <Link
                         key={f.id}
                         href={`/findings/${f.id}`}
-                        className="py-3.5 block hover:bg-[#fafbfc] -mx-2 px-2 transition-colors"
+                        prefetch={false}
+                        className="py-3.5 block hover:bg-white/45 -mx-2 px-2 rounded-lg transition-colors"
                       >
-                        <div className="text-[14.5px] font-medium text-[#111318]">{f.title}</div>
-                        <div className="mt-1 text-[12.5px] text-[#7c8594] flex flex-wrap gap-x-2">
+                        <div className="text-[14.5px] font-semibold text-[#17153b]">{f.title}</div>
+                        <div className="mt-1 text-[12.5px] text-[#6f7296] flex flex-wrap gap-x-2">
                           <span className={
                             f.severity === 'critical'
-                              ? 'text-[#b91c1c] font-medium'
+                              ? 'text-red-700 font-semibold'
                               : f.severity === 'high'
-                              ? 'text-[#c2410c] font-medium'
-                              : 'text-[#5a6270]'
+                              ? 'text-amber-700 font-semibold'
+                              : 'text-[#565878]'
                           }>
                             {f.severity}
                           </span>
@@ -451,28 +452,28 @@ export default function RepositoryDetailPage() {
 
               <div className="lg:col-span-5 space-y-8">
                 <div>
-                  <h3 className="text-[15px] font-semibold text-[#111318] pb-2 border-b border-[#e6e8ec]">
+                  <h3 className="text-[15px] font-bold text-[#17153b] pb-2 border-b border-[#d5dbf2]">
                     Detected technologies
                   </h3>
-                  <p className="pt-3 text-[14px] text-[#444c58]">
+                  <p className="pt-3 text-[14px] text-[#454768]">
                     {detectedTech.length > 0 ? detectedTech.join(' · ') : 'No manifests detected yet.'}
                   </p>
                 </div>
 
                 <div>
-                  <h3 className="text-[15px] font-semibold text-[#111318] pb-2 border-b border-[#e6e8ec]">
+                  <h3 className="text-[15px] font-bold text-[#17153b] pb-2 border-b border-[#d5dbf2]">
                     Preview runtime compatibility
                   </h3>
-                  <p className="pt-3 text-[14px] text-[#444c58] leading-relaxed">
+                  <p className="pt-3 text-[14px] text-[#454768] leading-relaxed">
                     {previewInfo
                       ? `${previewInfo.detectedRuntime} — ${previewInfo.reason}`
                       : 'Checking runtime files...'}
                   </p>
-                  <div className="mt-3 flex gap-4 text-[13px]">
-                    <Link href={`/workspace?repo=${repo.id}`} className="text-[#1d4ed8] hover:underline">
+                  <div className="mt-3 flex gap-4 text-[13px] font-semibold">
+                    <Link href={`/workspace?repo=${repo.id}`} prefetch={false} className="text-[#4f46e5] hover:underline">
                       Open Code Workspace
                     </Link>
-                    <Link href={`/preview?repo=${repo.id}`} className="text-[#1d4ed8] hover:underline">
+                    <Link href={`/preview?repo=${repo.id}`} prefetch={false} className="text-[#4f46e5] hover:underline">
                       Open Browser Preview
                     </Link>
                   </div>
@@ -480,10 +481,10 @@ export default function RepositoryDetailPage() {
 
                 {unsupported.length > 0 && (
                   <div>
-                    <h3 className="text-[15px] font-semibold text-[#111318] pb-2 border-b border-[#e6e8ec]">
+                    <h3 className="text-[15px] font-bold text-[#17153b] pb-2 border-b border-[#d5dbf2]">
                       Unsupported execution components
                     </h3>
-                    <ul className="pt-3 space-y-2 text-[13.5px] text-[#9a3412]">
+                    <ul className="pt-3 space-y-2 text-[13.5px] text-amber-800">
                       {unsupported.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
@@ -497,27 +498,27 @@ export default function RepositoryDetailPage() {
           {activeTab === 'architecture' && (
             <div className="py-8 space-y-10">
               {!architecture ? (
-                <p className="text-[14px] text-[#7c8594]">
+                <p className="text-[14px] text-[#6f7296]">
                   Run Full Scan in this session to extract real API routes, database models, module imports, symbols, and discovered test files.
                 </p>
               ) : (
                 <>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
                     <div>
-                      <h3 className="text-[15px] font-semibold text-[#111318] pb-2 border-b border-[#e6e8ec]">
+                      <h3 className="text-[15px] font-bold text-[#17153b] pb-2 border-b border-[#d5dbf2]">
                         API routes ({architecture.apiRoutes.length})
                       </h3>
                       {architecture.apiRoutes.length === 0 ? (
-                        <p className="py-4 text-[13.5px] text-[#7c8594]">No API route handlers detected in scanned files.</p>
+                        <p className="py-4 text-[13.5px] text-[#6f7296]">No API route handlers detected in scanned files.</p>
                       ) : (
-                        <div className="divide-y divide-[#f0f1f4]">
+                        <div className="divide-y divide-[#e4e7f7]">
                           {architecture.apiRoutes.map((route, i) => (
                             <div key={`${route.filePath}-${route.line}-${i}`} className="py-2.5 flex items-baseline justify-between gap-3 text-[13px]">
-                              <div className="font-mono text-[#111318] truncate">
-                                <span className="text-[#1d4ed8] font-medium mr-2">{route.method}</span>
+                              <div className="font-mono text-[#17153b] truncate">
+                                <span className="text-[#4f46e5] font-semibold mr-2">{route.method}</span>
                                 {route.path}
                               </div>
-                              <span className="font-mono text-[12px] text-[#7c8594] truncate max-w-[45%]">
+                              <span className="font-mono text-[12px] text-[#6f7296] truncate max-w-[45%]">
                                 {route.filePath}:{route.line}
                               </span>
                             </div>
@@ -527,20 +528,20 @@ export default function RepositoryDetailPage() {
                     </div>
 
                     <div>
-                      <h3 className="text-[15px] font-semibold text-[#111318] pb-2 border-b border-[#e6e8ec]">
+                      <h3 className="text-[15px] font-bold text-[#17153b] pb-2 border-b border-[#d5dbf2]">
                         Database models ({architecture.databaseModels.length})
                       </h3>
                       {architecture.databaseModels.length === 0 ? (
-                        <p className="py-4 text-[13.5px] text-[#7c8594]">No schema or ORM model declarations detected in scanned files.</p>
+                        <p className="py-4 text-[13.5px] text-[#6f7296]">No schema or ORM model declarations detected in scanned files.</p>
                       ) : (
-                        <div className="divide-y divide-[#f0f1f4]">
+                        <div className="divide-y divide-[#e4e7f7]">
                           {architecture.databaseModels.map((model, i) => (
                             <div key={`${model.filePath}-${model.line}-${i}`} className="py-2.5 flex items-baseline justify-between gap-3 text-[13px]">
-                              <div className="text-[#111318]">
-                                <span className="font-mono font-medium">{model.name}</span>
-                                <span className="ml-2 text-[12px] text-[#7c8594]">{model.orm}</span>
+                              <div className="text-[#17153b]">
+                                <span className="font-mono font-semibold">{model.name}</span>
+                                <span className="ml-2 text-[12px] text-[#6f7296]">{model.orm}</span>
                               </div>
-                              <span className="font-mono text-[12px] text-[#7c8594] truncate max-w-[45%]">
+                              <span className="font-mono text-[12px] text-[#6f7296] truncate max-w-[45%]">
                                 {model.filePath}:{model.line}
                               </span>
                             </div>
@@ -552,17 +553,17 @@ export default function RepositoryDetailPage() {
 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
                     <div>
-                      <h3 className="text-[15px] font-semibold text-[#111318] pb-2 border-b border-[#e6e8ec]">
+                      <h3 className="text-[15px] font-bold text-[#17153b] pb-2 border-b border-[#d5dbf2]">
                         Top imports ({architecture.uniqueImports} unique)
                       </h3>
                       {architecture.topImports.length === 0 ? (
-                        <p className="py-4 text-[13.5px] text-[#7c8594]">No JS/TS or Python imports detected.</p>
+                        <p className="py-4 text-[13.5px] text-[#6f7296]">No JS/TS or Python imports detected.</p>
                       ) : (
-                        <div className="divide-y divide-[#f0f1f4]">
+                        <div className="divide-y divide-[#e4e7f7]">
                           {architecture.topImports.map((imp) => (
                             <div key={imp.name} className="py-2 flex items-baseline justify-between gap-4 text-[13px]">
-                              <span className="font-mono text-[#353b45] truncate">{imp.name}</span>
-                              <span className="text-[12px] text-[#7c8594] tabular-nums shrink-0">{imp.count} files</span>
+                              <span className="font-mono text-[#353759] truncate">{imp.name}</span>
+                              <span className="text-[12px] text-[#6f7296] tabular-nums shrink-0">{imp.count} files</span>
                             </div>
                           ))}
                         </div>
@@ -570,20 +571,21 @@ export default function RepositoryDetailPage() {
                     </div>
 
                     <div>
-                      <h3 className="text-[15px] font-semibold text-[#111318] pb-2 border-b border-[#e6e8ec]">
+                      <h3 className="text-[15px] font-bold text-[#17153b] pb-2 border-b border-[#d5dbf2]">
                         Discovered test files ({architecture.testFiles.length})
                       </h3>
                       {architecture.testFiles.length === 0 ? (
-                        <p className="py-4 text-[13.5px] text-[#7c8594]">
+                        <p className="py-4 text-[13.5px] text-[#6f7296]">
                           No automated test files matching standard patterns were found in the repository tree.
                         </p>
                       ) : (
-                        <div className="divide-y divide-[#f0f1f4]">
+                        <div className="divide-y divide-[#e4e7f7]">
                           {architecture.testFiles.map((tf) => (
                             <Link
                               key={tf}
                               href={`/workspace?repo=${repo.id}&file=${encodeURIComponent(tf)}`}
-                              className="py-2 block font-mono text-[13px] text-[#353b45] hover:text-[#1d4ed8] truncate"
+                              prefetch={false}
+                              className="py-2 block font-mono text-[13px] text-[#353759] hover:text-[#4f46e5] truncate"
                             >
                               {tf}
                             </Link>
@@ -605,31 +607,32 @@ export default function RepositoryDetailPage() {
                   value={fileFilter}
                   onChange={(e) => setFileFilter(e.target.value)}
                   placeholder="Filter repository files..."
-                  className="h-9 px-3 text-[13.5px] font-mono bg-[#fafbfc] border-b border-[#d2d6dd] focus:border-[#1d4ed8] focus:outline-none w-full max-w-md"
+                  className="h-9 px-1 text-[13.5px] font-mono bg-transparent border-b border-[#c9d0ec] focus:border-[#6338f5] focus:outline-none w-full max-w-md text-[#17153b]"
                 />
               </div>
-              <div className="divide-y divide-[#f0f1f4]">
+              <div className="divide-y divide-[#e4e7f7]">
                 {filteredTree.slice(0, 200).map((item) => (
                   <div key={item.path} className="py-2 flex items-center justify-between gap-4 text-[13px]">
-                    <div className="flex items-center gap-2 min-w-0 font-mono text-[#353b45]">
+                    <div className="flex items-center gap-2 min-w-0 font-mono text-[#353759]">
                       {item.type === 'tree' ? (
-                        <Folder className="w-3.5 h-3.5 text-[#7c8594] shrink-0" />
+                        <Folder className="w-3.5 h-3.5 text-[#6f7296] shrink-0" />
                       ) : (
-                        <FileCode2 className="w-3.5 h-3.5 text-[#7c8594] shrink-0" />
+                        <FileCode2 className="w-3.5 h-3.5 text-[#6f7296] shrink-0" />
                       )}
                       {item.type === 'blob' ? (
                         <Link
                           href={`/workspace?repo=${repo.id}&file=${encodeURIComponent(item.path)}`}
-                          className="truncate hover:text-[#1d4ed8] transition-colors"
+                          prefetch={false}
+                          className="truncate hover:text-[#4f46e5] transition-colors"
                         >
                           {item.path}
                         </Link>
                       ) : (
-                        <span className="truncate text-[#5a6270]">{item.path}</span>
+                        <span className="truncate text-[#565878]">{item.path}</span>
                       )}
                     </div>
                     {typeof item.size === 'number' && (
-                      <span className="text-[12px] text-[#7c8594] tabular-nums shrink-0">
+                      <span className="text-[12px] text-[#6f7296] tabular-nums shrink-0">
                         {item.size < 1024 ? `${item.size} B` : `${(item.size / 1024).toFixed(1)} KB`}
                       </span>
                     )}
@@ -640,24 +643,24 @@ export default function RepositoryDetailPage() {
           )}
 
           {activeTab === 'scans' && (
-            <div className="py-6 divide-y divide-[#e6e8ec]">
+            <div className="py-6 divide-y divide-[#d5dbf2]">
               {scans.length === 0 ? (
-                <p className="py-6 text-[14px] text-[#7c8594]">No scans completed yet.</p>
+                <p className="py-6 text-[14px] text-[#6f7296]">No scans completed yet.</p>
               ) : (
                 scans.map((scan) => (
                   <div key={scan.id} className="py-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="text-[14.5px] font-medium text-[#111318]">
+                      <div className="text-[14.5px] font-semibold text-[#17153b]">
                         {scan.branch} · <span className="font-mono text-[13px]">{scan.commitSha.slice(0, 7)}</span> ·{' '}
-                        <span className={scan.status === 'failed' ? 'text-[#b91c1c]' : 'text-[#5a6270]'}>
+                        <span className={scan.status === 'failed' ? 'text-red-700' : 'text-[#565878]'}>
                           {scan.status}
                         </span>
                       </div>
-                      <span className="text-[12.5px] text-[#7c8594] tabular-nums">
+                      <span className="text-[12.5px] text-[#6f7296] tabular-nums">
                         {formatRelativeTime(scan.createdAt)}
                       </span>
                     </div>
-                    <p className="mt-1 text-[13.5px] text-[#5a6270]">
+                    <p className="mt-1 text-[13.5px] text-[#565878]">
                       {scan.scannerSummary || `${scan.filesAnalyzed} files analyzed, ${scan.findingsCount} findings`}
                     </p>
                   </div>

@@ -22,7 +22,7 @@ interface AppContextValue {
   user: User | null;
   authReady: boolean;
   authError: string | null;
-  signIn: () => Promise<void>;
+  signIn: () => Promise<User | null>;
   logOut: () => Promise<void>;
   // Server-managed GitHub OAuth session (no tokens ever exposed to browser)
   githubConnected: boolean;
@@ -191,10 +191,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     };
   }, [authReady, uid]);
 
-  const signIn = useCallback(async () => {
+  const signIn = useCallback(async (): Promise<User | null> => {
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      return cred.user ?? auth.currentUser ?? null;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in failed.';
       setAuthError(msg);

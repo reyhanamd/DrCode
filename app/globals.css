@@ -23,6 +23,8 @@
     color: var(--ink);
     font-family: var(--font-plus-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
@@ -42,6 +44,15 @@
     cursor: pointer;
   }
 
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid rgba(99, 56, 245, 0.55);
+    outline-offset: 2px;
+  }
+
   ::selection {
     background-color: rgba(99, 56, 245, 0.16);
     color: #17153b;
@@ -53,11 +64,25 @@
 }
 
 .dc-card {
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(226, 229, 248, 0.95);
-  box-shadow: 0 10px 30px -14px rgba(34, 30, 92, 0.12);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(214, 219, 244, 0.72);
+  box-shadow: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.dc-hero {
+  background: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(246, 245, 255, 0.62) 60%,
+    rgba(238, 240, 255, 0.45) 100%
+  );
+  border-bottom: 1px solid rgba(214, 219, 244, 0.8);
+}
+
+.dc-hairline {
+  border-color: rgba(210, 216, 242, 0.85);
 }
 
 .dc-sidebar-bg {

@@ -27,33 +27,38 @@ export default function ActivityPage() {
   );
 
   return (
-    <WorkspaceShell title="Activity" breadcrumb="Delivery">
-      <div className="pb-4 border-b border-[#e6e8ec] flex items-center justify-between gap-4">
-        <span className="text-[14px] text-[#5a6270] tabular-nums">{filtered.length} recorded events</span>
+    <WorkspaceShell title="Activity" breadcrumb="DrCode Workspace">
+      <div className="pb-4 border-b border-[#d5dbf2] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <span className="text-[13.5px] text-[#565878] tabular-nums">
+          {filtered.length} recorded events
+        </span>
         <input
           type="search"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Filter events..."
-          className="h-8 px-3 text-[13px] bg-[#fafbfc] border-b border-[#d2d6dd] focus:border-[#1d4ed8] focus:outline-none w-56"
+          className="h-9 px-3 text-[13px] bg-transparent border-b border-[#c5cceb] text-[#17153b] placeholder:text-[#868ab0] focus:border-[#6338f5] focus:outline-none w-full sm:w-64"
         />
       </div>
 
       {loading ? (
-        <p className="py-10 text-[14px] text-[#7c8594]">Loading activity log...</p>
+        <p className="py-12 text-[14px] text-[#6f7296]">Loading activity log...</p>
       ) : filtered.length === 0 ? (
-        <p className="py-10 text-[14px] text-[#7c8594]">No activity events recorded yet.</p>
+        <p className="py-12 text-[14px] text-[#6f7296]">No activity events recorded yet.</p>
       ) : (
-        <div className="divide-y divide-[#e6e8ec]">
+        <div className="divide-y divide-[#dce0f5]">
           {filtered.map((ev) => (
-            <div key={ev.id} className="py-4 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+            <div
+              key={ev.id}
+              className="py-4 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 hover:bg-white/40 px-2 -mx-2 rounded-lg transition-colors"
+            >
               <div>
-                <div className="text-[14px] text-[#111318]">{ev.summary}</div>
-                <div className="text-[12px] font-mono text-[#7c8594] mt-0.5">
+                <div className="text-[14px] font-medium text-[#17153b]">{ev.summary}</div>
+                <div className="text-[12px] font-mono text-[#6f7296] mt-0.5">
                   {ev.action} · {ev.resourceType}
                 </div>
               </div>
-              <span className="text-[12.5px] text-[#7c8594] shrink-0 tabular-nums">
+              <span className="text-[12.5px] text-[#6f7296] shrink-0 tabular-nums">
                 {formatRelativeTime(ev.createdAt)}
               </span>
             </div>

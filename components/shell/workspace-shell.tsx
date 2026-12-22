@@ -7,11 +7,13 @@ import { usePathname } from 'next/navigation';
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   Eye,
   FolderGit2,
   GitPullRequest,
   LayoutDashboard,
   Link2,
+  Loader2,
   LogIn,
   LogOut,
   Menu,
@@ -96,6 +98,7 @@ export function WorkspaceShell({
       <div className="px-4 py-5 border-b border-white/10 flex items-center justify-between gap-2">
         <Link
           href="/"
+          prefetch={false}
           onClick={onNavigate}
           className="flex items-center gap-2.5 min-w-0 group"
         >
@@ -136,6 +139,7 @@ export function WorkspaceShell({
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               onClick={onNavigate}
               className={cn(
                 'flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-medium transition-all',
@@ -152,26 +156,29 @@ export function WorkspaceShell({
       </nav>
 
       <div className="p-3 border-t border-white/10 space-y-2.5">
-        <Link
-          href="/settings"
-          onClick={onNavigate}
-          className="block px-3 py-2.5 rounded-xl bg-white/6 hover:bg-white/10 border border-white/10 transition-colors"
-        >
-          <div className="flex items-center justify-between gap-2 text-[11.5px] text-[#b6b9e6]">
-            <span>GitHub Push Auth</span>
-            <span
-              className={cn(
-                'w-2 h-2 rounded-full shrink-0',
-                githubConnected ? 'bg-emerald-400' : 'bg-amber-400'
-              )}
-            />
-          </div>
-          <div className="text-[12.5px] font-medium text-white truncate mt-0.5">
-            {githubConnected && githubUser
-              ? `@${githubUser.login}`
-              : 'Configure GitHub token'}
-          </div>
-        </Link>
+        {(!requireAuth || user) && (
+          <Link
+            href="/settings"
+            prefetch={false}
+            onClick={onNavigate}
+            className="block px-3 py-2.5 rounded-xl bg-white/6 hover:bg-white/10 border border-white/10 transition-colors"
+          >
+            <div className="flex items-center justify-between gap-2 text-[11.5px] text-[#b6b9e6]">
+              <span>GitHub Push Auth</span>
+              <span
+                className={cn(
+                  'w-2 h-2 rounded-full shrink-0',
+                  githubConnected ? 'bg-emerald-400' : 'bg-amber-400'
+                )}
+              />
+            </div>
+            <div className="text-[12.5px] font-medium text-white truncate mt-0.5">
+              {githubConnected && githubUser
+                ? `@${githubUser.login}`
+                : 'Configure GitHub token'}
+            </div>
+          </Link>
+        )}
 
         {user ? (
           <div className="flex items-center justify-between gap-2 px-2 py-1.5">
@@ -245,8 +252,8 @@ export function WorkspaceShell({
 
       {/* Main workspace column */}
       <div className="lg:pl-[220px] min-h-screen flex flex-col">
-        <header className="sticky top-0 z-20 bg-white/75 backdrop-blur-md border-b border-[#e4e6f6]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 bg-[#f2f4ff]/75 backdrop-blur-md border-b border-[#d9def4]/75">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -258,25 +265,25 @@ export function WorkspaceShell({
               </button>
               <div className="min-w-0">
                 {breadcrumb && (
-                  <div className="text-[11.5px] font-medium text-[#6f7296] truncate">
+                  <div className="text-[11px] sm:text-[11.5px] font-medium text-[#6f7296] truncate">
                     {breadcrumb}
                   </div>
                 )}
-                <h1 className="text-[18px] sm:text-[20px] font-bold tracking-tight text-[#17153b] truncate">
+                <h1 className="text-[17px] sm:text-[20px] font-bold tracking-tight text-[#17153b] truncate">
                   {title}
                 </h1>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
-              {actions}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {(!requireAuth || user) && actions}
               {authReady && !user && (
                 <button
                   type="button"
                   onClick={() => void signIn()}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl dc-btn-primary text-white text-[13px] font-semibold whitespace-nowrap transition-opacity"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl dc-btn-primary text-white text-[12.5px] sm:text-[13px] font-semibold whitespace-nowrap transition-opacity"
                 >
-                  <LogIn className="w-4 h-4" />
+                  <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   <span>Sign in</span>
                 </button>
               )}
@@ -294,36 +301,49 @@ export function WorkspaceShell({
             </div>
           )}
 
-          {requireAuth && authReady && !user ? (
-            <section className="dc-card rounded-2xl p-6 sm:p-10 max-w-2xl mx-auto mt-6">
-              <div className="flex flex-col sm:flex-row items-center gap-6">
-                <div className="w-24 h-24 rounded-2xl bg-[#0e0d22] border border-purple-300/40 flex items-center justify-center overflow-hidden shrink-0 shadow-lg shadow-purple-500/15">
+          {requireAuth && !authReady ? (
+            <div className="py-24 flex items-center justify-center gap-2.5 text-[14px] text-[#565878]">
+              <Loader2 className="w-4 h-4 animate-spin text-[#6338f5]" />
+              <span>Checking workspace session...</span>
+            </div>
+          ) : requireAuth && !user ? (
+            <section className="py-10 sm:py-16 flex items-center justify-center">
+              <div className="w-full max-w-md bg-white/95 rounded-2xl border border-[#dfe2f7] shadow-[0_14px_40px_-16px_rgba(23,21,59,0.12)] px-6 py-8 sm:px-8 sm:py-9 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-[#0e0d22] flex items-center justify-center overflow-hidden mx-auto shadow-md shadow-purple-500/20 mb-5">
                   <Image
                     src="/assets/drcode/drcode-logo.png"
                     alt="DrCode"
-                    width={96}
-                    height={96}
+                    width={64}
+                    height={64}
                     className="w-full h-full object-cover"
                     referrerPolicy="no-referrer"
                   />
                 </div>
-                <div className="flex-1 text-center sm:text-left">
-                  <h2 className="text-[20px] font-bold text-[#17153b]">
-                    Sign in to access your DrCode Workspace
-                  </h2>
-                  <p className="text-[14px] text-[#565878] mt-1.5 leading-relaxed">
-                    Google Sign-In secures your saved repositories, findings, code repairs, and pull request history in your private database.
-                  </p>
-                  <div className="mt-5 flex flex-wrap justify-center sm:justify-start gap-3">
-                    <button
-                      type="button"
-                      onClick={() => void signIn()}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl dc-btn-primary text-white text-[14px] font-semibold"
-                    >
-                      <LogIn className="w-4 h-4" />
-                      <span>Sign in with Google</span>
-                    </button>
-                  </div>
+                <h2 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[#17153b] text-balance">
+                  Sign in to access your DrCode Workspace
+                </h2>
+                <p className="text-[13.5px] text-[#565878] mt-2.5 leading-relaxed">
+                  Google Sign-In secures your saved repositories, findings, code repairs, and pull request history in your private database.
+                </p>
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    onClick={() => void signIn()}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl dc-btn-primary text-white text-[13.5px] font-semibold"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    <span>Sign in with Google</span>
+                  </button>
+                </div>
+                <div className="mt-5 pt-4 border-t border-[#eceefa]">
+                  <Link
+                    href="/repositories"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#4f46e5] hover:underline"
+                  >
+                    <span>Browse Trending &amp; Top Repositories</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
               </div>
             </section>
