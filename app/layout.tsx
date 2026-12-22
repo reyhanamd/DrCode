@@ -17,6 +17,9 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://drcode03.vercel.app'),
+  alternates: {
+    canonical: '/',
+  },
   title: {
     default: 'DrCode — Code Audit, Fix & Automated Pull Requests',
     template: '%s | DrCode',

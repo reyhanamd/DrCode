@@ -2,10 +2,13 @@ import crypto from 'node:crypto';
 import type { GitHubUserInfo } from './types';
 
 export const PRODUCTION_DOMAIN = 'https://drcode03.vercel.app';
+export const SHARED_APP_DOMAIN =
+  'https://ais-pre-jbbyy2wuz2676d7v275p3f-799205699644.asia-southeast1.run.app';
 export const PRODUCTION_CALLBACK_URL = `${PRODUCTION_DOMAIN}/auth/callback`;
 export const PRODUCTION_ORIGINS = [
   'https://drcode03.vercel.app',
   'https://www.drcode03.vercel.app',
+  SHARED_APP_DOMAIN,
 ] as const;
 
 export const GITHUB_SESSION_COOKIE = 'drcode_github_session';

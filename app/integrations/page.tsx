@@ -19,6 +19,8 @@ import { ConfirmDeleteModal } from '@/components/common/confirm-delete-modal';
 import { useApp } from '@/components/providers/app-providers';
 
 const PRODUCTION_DOMAIN = 'https://drcode03.vercel.app';
+const SHARED_APP_URL =
+  'https://ais-pre-jbbyy2wuz2676d7v275p3f-799205699644.asia-southeast1.run.app';
 const PRODUCTION_CALLBACK_URL = `${PRODUCTION_DOMAIN}/auth/callback`;
 
 export default function IntegrationsPage() {
@@ -30,15 +32,15 @@ export default function IntegrationsPage() {
     disconnectGitHub,
   } = useApp();
 
-  const [copiedCallback, setCopiedCallback] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
   const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
 
-  const handleCopyCallback = async () => {
+  const handleCopyValue = async (key: string, value: string) => {
     try {
-      await navigator.clipboard.writeText(PRODUCTION_CALLBACK_URL);
-      setCopiedCallback(true);
-      setTimeout(() => setCopiedCallback(false), 1800);
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
     } catch {
       // clipboard unavailable
     }
@@ -134,6 +136,7 @@ export default function IntegrationsPage() {
               </div>
               <Link
                 href="/settings"
+                prefetch={false}
                 className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#4f46e5] hover:underline shrink-0"
               >
                 <KeyRound className="w-3.5 h-3.5" />
@@ -159,12 +162,71 @@ export default function IntegrationsPage() {
 
           <div className="divide-y divide-[#dce0f5]">
             <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <span className="text-[12.5px] font-semibold text-[#565878]">
-                Production App Domain
+              <span className="text-[12.5px] font-semibold text-[#565878] shrink-0">
+                Production App Link
               </span>
-              <code className="font-mono text-[13px] text-[#17153b]">
-                {PRODUCTION_DOMAIN}
-              </code>
+              <div className="flex items-center gap-3 min-w-0">
+                <a
+                  href={PRODUCTION_DOMAIN}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-[13px] text-[#4f46e5] hover:underline truncate"
+                >
+                  <span>{PRODUCTION_DOMAIN}</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyValue('prod', PRODUCTION_DOMAIN)}
+                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#4f46e5] hover:underline shrink-0"
+                >
+                  {copiedKey === 'prod' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="text-[12.5px] font-semibold text-[#565878] shrink-0">
+                AI Studio Live App Link
+              </span>
+              <div className="flex items-center gap-3 min-w-0">
+                <a
+                  href={SHARED_APP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-[13px] text-[#17153b] hover:text-[#4f46e5] hover:underline truncate"
+                >
+                  <span className="truncate">{SHARED_APP_URL}</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyValue('shared', SHARED_APP_URL)}
+                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#4f46e5] hover:underline shrink-0"
+                >
+                  {copiedKey === 'shared' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -177,10 +239,10 @@ export default function IntegrationsPage() {
                 </code>
                 <button
                   type="button"
-                  onClick={() => void handleCopyCallback()}
+                  onClick={() => void handleCopyValue('callback', PRODUCTION_CALLBACK_URL)}
                   className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#4f46e5] hover:underline shrink-0"
                 >
-                  {copiedCallback ? (
+                  {copiedKey === 'callback' ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Copied</span>
