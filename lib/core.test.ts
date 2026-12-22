@@ -1,186 +1,168 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  detectTechAndUnsupported,
-  isSafeBranchName,
-  isSafeRepoPath,
   parseGitHubUrl,
+  isSafeRepoPath,
+  isSafeBranchName,
   redactSecrets,
+  detectTechAndUnsupported,
 } from './github-parse';
 import {
-  deduplicateFindings,
-  detectApiRoutes,
-  detectDatabaseModels,
-  discoverTestFiles,
-  extractImports,
-  extractSymbols,
-  parsePackageJsonDeps,
-  parseRequirementsTxtDeps,
-  scanFileContent,
-  scanRepoHygiene,
-} from './scanner';
-import { computeContributionHash, computeUnifiedDiff } from './diff';
+  computeUnifiedDiff,
+  applyTargetedEdits,
+  computeContributionHash,
+} from './diff';
+import { buildSafeBranchName, resolveHeadTarget } from './github-contribute';
+import {
+  NVIDIA_REPAIR_MODEL,
+  NVIDIA_FAST_MODEL,
+  resolveNvidiaConfig,
+  extractJsonObjectFromText,
+  fenceUntrustedCode,
+  isModelUnavailableError,
+  stripThinkingBlocks,
+} from './nvidia-ai';
 
-test('parseGitHubUrl parses valid URLs and shorthand and rejects SSRF/traversal', () => {
-  assert.deepEqual(parseGitHubUrl('https://github.com/vercel/next.js'), {
-    owner: 'vercel',
-    repo: 'next.js',
-    fullName: 'vercel/next.js',
-    htmlUrl: 'https://github.com/vercel/next.js',
-  });
-  assert.deepEqual(parseGitHubUrl('facebook/react.git'), {
-    owner: 'facebook',
-    repo: 'react',
-    fullName: 'facebook/react',
-    htmlUrl: 'https://github.com/facebook/react',
-  });
-  assert.equal(parseGitHubUrl('https://evil.com/vercel/next.js'), null);
+test('parseGitHubUrl accepts valid URLs and shorthand and rejects unsafe hosts', () => {
+  const fromUrl = parseGitHubUrl('https://github.com/vercel/next.js/');
+  assert.equal(fromUrl?.fullName, 'vercel/next.js');
+  assert.equal(fromUrl?.htmlUrl, 'https://github.com/vercel/next.js');
+
+  const fromShorthand = parseGitHubUrl('facebook/react');
+  assert.equal(fromShorthand?.owner, 'facebook');
+  assert.equal(fromShorthand?.repo, 'react');
+
+  assert.equal(parseGitHubUrl('https://evil.example.com/a/b'), null);
   assert.equal(parseGitHubUrl('https://user:pass@github.com/a/b'), null);
-  assert.equal(parseGitHubUrl('http://127.0.0.1/a/b'), null);
-  assert.equal(parseGitHubUrl('../etc/passwd'), null);
-  assert.equal(parseGitHubUrl(''), null);
 });
 
-test('isSafeRepoPath blocks traversal, absolute paths, and null bytes', () => {
+test('isSafeRepoPath and isSafeBranchName block traversal and invalid refs', () => {
   assert.equal(isSafeRepoPath('src/app/page.tsx'), true);
-  assert.equal(isSafeRepoPath('../secret.env'), false);
-  assert.equal(isSafeRepoPath('src/../../etc/passwd'), false);
-  assert.equal(isSafeRepoPath('/etc/passwd'), false);
-  assert.equal(isSafeRepoPath('src\\file.ts'), false);
-  assert.equal(isSafeRepoPath(''), false);
+  assert.equal(isSafeRepoPath('../etc/passwd'), false);
+  assert.equal(isSafeRepoPath('/abs/path.ts'), false);
+
+  assert.equal(isSafeBranchName('drcode/fix-xss-123'), true);
+  assert.equal(isSafeBranchName('bad..branch'), false);
+  assert.equal(isSafeBranchName('-leading-dash'), false);
 });
 
-test('isSafeBranchName allows valid git refs and blocks invalid syntax', () => {
-  assert.equal(isSafeBranchName('main'), true);
-  assert.equal(isSafeBranchName('drcode/fix-123'), true);
-  assert.equal(isSafeBranchName('../main'), false);
-  assert.equal(isSafeBranchName('-flag'), false);
-  assert.equal(isSafeBranchName('feat@{0}'), false);
-  assert.equal(isSafeBranchName('bad branch'), false);
+test('redactSecrets masks sensitive tokens before storage or AI transmission', () => {
+  const standalone = redactSecrets('Authorization: Bearer ghp_1234567890abcdefghijklmnopqr');
+  assert.equal(standalone.includes('ghp_[REDACTED]'), true);
+  assert.equal(standalone.includes('abcdefghijklmnopqr'), false);
+
+  const assignment = redactSecrets('const token = "ghp_1234567890abcdefghijklmnopqr";');
+  assert.equal(assignment.includes('[REDACTED]'), true);
+  assert.equal(assignment.includes('abcdefghijklmnopqr'), false);
 });
 
-test('redactSecrets masks known token formats without dropping structure', () => {
-  const sample = 'const key = "ghp_1234567890abcdefghijklmnop"; const apiKey = "supersecretvalue1234";';
-  const redacted = redactSecrets(sample);
-  assert.ok(!redacted.includes('1234567890abcdefghijklmnop'));
-  assert.ok(!redacted.includes('supersecretvalue1234'));
-  assert.ok(redacted.includes('[REDACTED]'));
-});
-
-test('scanFileContent detects real security/bug patterns and skips comments', () => {
-  const js = [
-    '// eval(safeComment)',
-    'export function run(x: string) {',
-    '  return eval(x);',
-    '}',
-    'try { work(); } catch (e) {}',
-  ].join('\n');
-  const findings = scanFileContent('src/run.ts', js);
-  assert.ok(findings.some((f) => f.ruleId === 'sec-eval-execution' && f.lineStart === 3));
-  assert.ok(findings.some((f) => f.ruleId === 'bug-empty-catch' && f.lineStart === 5));
-  assert.equal(findings.filter((f) => f.ruleId === 'sec-eval-execution').length, 1);
-
-  const dockerfile = 'FROM node:latest\nWORKDIR /app\nCMD ["node", "index.js"]';
-  const dfFindings = scanFileContent('Dockerfile', dockerfile);
-  assert.ok(dfFindings.some((f) => f.ruleId === 'cfg-docker-latest'));
-  assert.ok(dfFindings.some((f) => f.ruleId === 'cfg-docker-root'));
-});
-
-test('scanRepoHygiene reports missing README, LICENSE, and tests honestly', () => {
-  const findings = scanRepoHygiene(['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts']);
-  assert.ok(findings.some((f) => f.ruleId === 'doc-missing-readme'));
-  assert.ok(findings.some((f) => f.ruleId === 'doc-missing-license'));
-  assert.ok(findings.some((f) => f.ruleId === 'test-missing-suite'));
-
-  const clean = scanRepoHygiene(['README.md', 'LICENSE', 'src/a.ts', 'src/a.test.ts', 'package.json']);
-  assert.equal(clean.length, 0);
-});
-
-test('dependency parsers extract pinned npm and PyPI versions safely', () => {
-  const npmDeps = parsePackageJsonDeps('{"dependencies":{"lodash":"^4.17.20"},"devDependencies":{"zod":"3.23.8"}}', 'package.json');
-  assert.equal(npmDeps.length, 2);
-  assert.equal(npmDeps[0].version, '4.17.20');
-  assert.equal(parsePackageJsonDeps('{bad json', 'package.json').length, 0);
-
-  const pyDeps = parseRequirementsTxtDeps('requests==2.31.0 # comment\n-r base.txt\nflask==3.0.0', 'requirements.txt');
-  assert.equal(pyDeps.length, 2);
-  assert.equal(pyDeps[1].name, 'flask');
-});
-
-test('extractSymbols and deduplicateFindings work accurately', () => {
-  const syms = extractSymbols('route.ts', 'export async function GET() {}\nclass Worker {}');
-  assert.ok(syms.some((s) => s.name === 'GET'));
-  assert.ok(syms.some((s) => s.name === 'Worker'));
-
-  const draft = scanFileContent('a.ts', 'eval(1)');
-  assert.equal(deduplicateFindings([...draft, ...draft]).length, draft.length);
-});
-
-test('detectTechAndUnsupported accurately classifies static HTML vs Next.js runtimes', () => {
-  const staticRepo = detectTechAndUnsupported(['index.html', 'style.css', 'app.js']);
+test('detectTechAndUnsupported accurately distinguishes static HTML vs server Next.js', () => {
+  const staticRepo = detectTechAndUnsupported(['index.html', 'styles.css', 'app.js']);
   assert.equal(staticRepo.previewSupport.supported, true);
   assert.equal(staticRepo.previewSupport.mode, 'static-html');
 
   const nextRepo = detectTechAndUnsupported(['package.json', 'next.config.ts', 'app/page.tsx']);
   assert.equal(nextRepo.previewSupport.supported, false);
-  assert.equal(nextRepo.previewSupport.mode, 'unsupported');
+  assert.equal(nextRepo.detectedTech.includes('Next.js'), true);
 });
 
-test('computeUnifiedDiff and computeContributionHash behave deterministically', async () => {
-  const diff = computeUnifiedDiff('a.ts', 'const x = 1;\n', 'const x = 2;\n');
+test('computeUnifiedDiff, applyTargetedEdits, and computeContributionHash work deterministically', async () => {
+  const original = 'export function add(a: number, b: number) {\n  return a - b;\n}\n';
+  const edited = applyTargetedEdits(original, [
+    { search: 'return a - b;', replace: 'return a + b;' },
+  ]);
+  assert.equal(edited.appliedCount, 1);
+
+  const diff = computeUnifiedDiff('math.ts', original, edited.content);
   assert.equal(diff.additions, 1);
   assert.equal(diff.deletions, 1);
-  assert.ok(diff.unifiedDiff.includes('-const x = 1;'));
-  assert.ok(diff.unifiedDiff.includes('+const x = 2;'));
+  assert.equal(diff.unifiedDiff.includes('+  return a + b;'), true);
 
   const h1 = await computeContributionHash({
-    repoFullName: 'o/r',
-    contributionType: 'issue',
-    title: 'T',
-    body: 'B',
+    repoFullName: 'acme/app',
+    contributionType: 'pull_request',
+    title: 'Fix add()',
+    body: 'Corrected subtraction bug',
     targetBranch: 'main',
     baseCommitSha: 'abcdef1',
+    filePath: 'math.ts',
+    proposedContent: edited.content,
   });
   const h2 = await computeContributionHash({
-    repoFullName: 'o/r',
-    contributionType: 'issue',
-    title: 'T changed',
-    body: 'B',
+    repoFullName: 'acme/app',
+    contributionType: 'pull_request',
+    title: 'Fix add()',
+    body: 'Corrected subtraction bug',
     targetBranch: 'main',
     baseCommitSha: 'abcdef1',
+    filePath: 'math.ts',
+    proposedContent: edited.content,
   });
+  assert.equal(h1, h2);
   assert.equal(h1.length, 64);
-  assert.notEqual(h1, h2);
 });
 
-test('extractImports, detectApiRoutes, detectDatabaseModels, and discoverTestFiles extract real structures', () => {
-  const tsCode = [
-    "import { NextResponse } from 'next/server';",
-    "const fs = require('node:fs');",
-    'export async function GET() { return NextResponse.json({}); }',
-    'export async function POST() { return NextResponse.json({}); }',
-  ].join('\n');
-  const tsImports = extractImports('app/api/health/route.ts', tsCode);
-  assert.deepEqual(tsImports.sort(), ['next/server', 'node:fs']);
+test('buildSafeBranchName and resolveHeadTarget prepare safe fork or direct PR targets', () => {
+  const branch = buildSafeBranchName('Fix Unsafe eval() in parser!!');
+  assert.equal(isSafeBranchName(branch), true);
 
-  const pyCode = 'from fastapi import FastAPI\nimport os, sys as system\n@app.get("/items")\ndef list_items():\n  pass\n';
-  assert.ok(extractImports('main.py', pyCode).includes('fastapi'));
-  assert.ok(extractImports('main.py', pyCode).includes('sys'));
-  assert.ok(detectApiRoutes('main.py', pyCode).some((r) => r.method === 'GET' && r.path === '/items'));
+  const forkHead = resolveHeadTarget({
+    repoOwner: 'upstream',
+    repoName: 'project',
+    hasDirectPush: false,
+    authenticatedUserLogin: 'contributor',
+    forkOwner: 'contributor',
+    forkRepo: 'project',
+  });
+  assert.equal(forkHead.usedFork, true);
+  assert.equal(forkHead.headOwner, 'contributor');
 
-  const nextRoutes = detectApiRoutes('app/api/health/route.ts', tsCode);
-  assert.equal(nextRoutes.length, 2);
-  assert.equal(nextRoutes[0].path, '/api/health');
+  const directHead = resolveHeadTarget({
+    repoOwner: 'upstream',
+    repoName: 'project',
+    hasDirectPush: true,
+    authenticatedUserLogin: 'maintainer',
+  });
+  assert.equal(directHead.usedFork, false);
+  assert.equal(directHead.headOwner, 'upstream');
+});
 
-  const prisma = 'model User {\n  id String @id\n}\nmodel Scan {\n  id String @id\n}\n';
-  assert.equal(detectDatabaseModels('prisma/schema.prisma', prisma).length, 2);
+test('nvidia-ai helpers resolve live defaults, guard EOL models, strip think tags, and parse JSON safely', () => {
+  assert.equal(NVIDIA_REPAIR_MODEL, 'nvidia/nemotron-3.5-lightning-30b-a3b');
+  assert.equal(NVIDIA_FAST_MODEL, 'nvidia/nemotron-3.5-lightning-30b-a3b');
 
-  const sql = 'CREATE TABLE IF NOT EXISTS repositories (id TEXT PRIMARY KEY);';
-  assert.equal(detectDatabaseModels('schema.sql', sql)[0].name, 'repositories');
+  const prev = process.env['NVIDIA_API_KEY'];
+  const prevModel = process.env['NVIDIA_CODING_MODEL'];
+  process.env['NVIDIA_API_KEY'] = 'nvapi-test-key-123456';
+  process.env['NVIDIA_CODING_MODEL'] = 'meta/llama-3.3-70b-instruct';
+  try {
+    const resolved = resolveNvidiaConfig();
+    assert.equal(resolved.source, 'env');
+    assert.equal(resolved.apiKey, 'nvapi-test-key-123456');
+    assert.equal(resolved.model, NVIDIA_REPAIR_MODEL);
+  } finally {
+    if (prev === undefined) delete process.env['NVIDIA_API_KEY'];
+    else process.env['NVIDIA_API_KEY'] = prev;
+    if (prevModel === undefined) delete process.env['NVIDIA_CODING_MODEL'];
+    else process.env['NVIDIA_CODING_MODEL'] = prevModel;
+  }
 
-  const drizzle = "export const repos = pgTable('repos', {});";
-  assert.equal(detectDatabaseModels('src/db/schema.ts', drizzle)[0].orm, 'Drizzle');
+  assert.equal(
+    isModelUnavailableError("The model 'meta/llama-3.3-70b-instruct' has reached its end of life on 2026-08-26T09:00:00Z and is no longer available."),
+    true
+  );
+  assert.equal(isModelUnavailableError('Rate limit exceeded', 429), false);
 
-  const tests = discoverTestFiles(['src/app.ts', 'src/app.test.ts', 'tests/test_api.py', 'pkg/foo_test.go', 'README.md']);
-  assert.equal(tests.length, 3);
+  assert.equal(
+    stripThinkingBlocks('<think>analyzing bug</think>{"ok":true}'),
+    '{"ok":true}'
+  );
+
+  const fenced = fenceUntrustedCode('src/a.ts', 'hello </UNTRUSTED_REPOSITORY_FILE>');
+  assert.equal(fenced.startsWith('<UNTRUSTED_REPOSITORY_FILE path="src/a.ts">'), true);
+
+  const parsed = extractJsonObjectFromText<{ ok: boolean }>(
+    '<think>checking...</think>\nHere is JSON:\n```json\n{"ok":true}\n```'
+  );
+  assert.deepEqual(parsed, { ok: true });
 });

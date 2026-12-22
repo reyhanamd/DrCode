@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Github } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { getVaultHeaders, setClientVaultToken } from '@/lib/github-vault-client';
 
 interface ConnectGitHubButtonProps {
   onConnected: () => Promise<void> | void;
@@ -82,9 +83,19 @@ export function ConnectGitHubButton({
         popupRef.current = null;
         setConnecting(false);
         try {
-          const statusRes = await fetch('/api/auth/status', { credentials: 'include' });
+          const statusRes = await fetch('/api/auth/status', {
+            credentials: 'include',
+            cache: 'no-store',
+            headers: getVaultHeaders(),
+          });
           if (statusRes.ok) {
-            const status = (await statusRes.json()) as { connected?: boolean };
+            const status = (await statusRes.json()) as {
+              connected?: boolean;
+              vaultToken?: string;
+            };
+            if (status.vaultToken) {
+              setClientVaultToken(status.vaultToken);
+            }
             if (status.connected) {
               void onConnected();
             }

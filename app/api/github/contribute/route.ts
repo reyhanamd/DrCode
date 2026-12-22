@@ -4,6 +4,7 @@ import { parseGitHubUrl, isSafeBranchName, isSafeRepoPath } from '@/lib/github-p
 import { getGitHubTokenFromRequest, githubFetchJson } from '@/lib/github-api-server';
 import { isAllowedRequestOrigin } from '@/lib/oauth';
 import { computeContributionHash } from '@/lib/diff';
+import { buildSafeBranchName, resolveHeadTarget } from '@/lib/github-contribute';
 
 const contributeSchema = z.object({
   repoFullName: z.string().min(3).max(240),
@@ -20,14 +21,14 @@ const contributeSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  if (!isAllowedRequestOrigin(req.headers.get('origin') ?? undefined)) {
+  if (!isAllowedRequestOrigin(req.headers.get('origin') ?? undefined, req.headers.get('host'))) {
     return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
   }
 
   const token = getGitHubTokenFromRequest(req);
   if (!token) {
     return NextResponse.json(
-      { error: 'Connect your GitHub account in Integrations to submit issues or pull requests.' },
+      { error: 'Add your GitHub token in Settings or connect GitHub in Integrations before pushing a commit or PR.' },
       { status: 401 }
     );
   }
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
     parsedBody = contributeSchema.parse(raw);
   } catch (err) {
     return NextResponse.json(
-      { error: 'Invalid contribution request payload or missing explicit human approval.', details: err instanceof Error ? err.message : '' },
+      { error: 'Invalid contribution request payload or missing approval.', details: err instanceof Error ? err.message : '' },
       { status: 400 }
     );
   }
@@ -51,7 +52,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid target branch name.' }, { status: 400 });
   }
 
-  // Re-verify approval payload hash strictly on the server
   const computedHash = await computeContributionHash({
     repoFullName: parsedRepo.fullName,
     contributionType: parsedBody.contributionType,
@@ -65,12 +65,11 @@ export async function POST(req: NextRequest) {
 
   if (computedHash !== parsedBody.approvedPayloadHash) {
     return NextResponse.json(
-      { error: 'Approval hash mismatch. The payload changed after approval; please review and approve again.' },
+      { error: 'Approval hash mismatch. Please re-review your diff and tap Push again.' },
       { status: 409 }
     );
   }
 
-  // Issue submission
   if (parsedBody.contributionType === 'issue') {
     const issueRes = await githubFetchJson<{ number: number; html_url: string }>(
       `/repos/${encodeURIComponent(parsedRepo.owner)}/${encodeURIComponent(parsedRepo.repo)}/issues`,
@@ -97,7 +96,6 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Pull request submission
   if (!parsedBody.filePath || !isSafeRepoPath(parsedBody.filePath) || typeof parsedBody.proposedContent !== 'string') {
     return NextResponse.json(
       { error: 'Pull request requires a valid repository file path and proposed file content.' },
@@ -105,12 +103,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const branchName =
-    parsedBody.branchName && isSafeBranchName(parsedBody.branchName)
-      ? parsedBody.branchName
-      : `drcode/fix-${Date.now()}`;
+  const requestedBranch = buildSafeBranchName(parsedBody.branchName);
 
-  // Identify authenticated GitHub user and target repo permissions
   const [userRes, repoRes] = await Promise.all([
     githubFetchJson<{ login: string }>('/user', token),
     githubFetchJson<{ permissions?: { push?: boolean }; default_branch: string }>(
@@ -126,21 +120,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: repoRes.error || 'Unable to inspect target repository.' }, { status: 404 });
   }
 
-  // Verify upstream branch hasn't moved silently past baseCommitSha (allow info check)
+  const targetBranch = parsedBody.targetBranch || repoRes.data.default_branch;
+
   const upstreamRef = await githubFetchJson<{ object: { sha: string } }>(
-    `/repos/${encodeURIComponent(parsedRepo.owner)}/${encodeURIComponent(parsedRepo.repo)}/git/ref/heads/${encodeURIComponent(parsedBody.targetBranch)}`,
+    `/repos/${encodeURIComponent(parsedRepo.owner)}/${encodeURIComponent(parsedRepo.repo)}/git/ref/heads/${encodeURIComponent(targetBranch)}`,
     token
   );
   if (!upstreamRef.ok || !upstreamRef.data) {
     return NextResponse.json({ error: 'Target branch could not be resolved on GitHub.' }, { status: 404 });
   }
-  const latestBaseSha = upstreamRef.data.object.sha;
+  const upstreamSha = upstreamRef.data.object.sha;
 
-  let headOwner = parsedRepo.owner;
-  let headRepo = parsedRepo.repo;
+  const hasDirectPush = Boolean(repoRes.data.permissions?.push);
+  let forkOwner: string | null = null;
+  let forkRepo: string | null = null;
+  let baseRefSha = upstreamSha;
 
-  // If user lacks direct push permission, create/use their fork and wait until ready
-  if (!repoRes.data.permissions?.push) {
+  if (!hasDirectPush) {
     const forkRes = await githubFetchJson<{ owner: { login: string }; name: string }>(
       `/repos/${encodeURIComponent(parsedRepo.owner)}/${encodeURIComponent(parsedRepo.repo)}/forks`,
       token,
@@ -148,47 +144,45 @@ export async function POST(req: NextRequest) {
     );
     if (!forkRes.ok || !forkRes.data) {
       return NextResponse.json(
-        { error: forkRes.error || 'You do not have push access and creating a fork failed.' },
+        { error: forkRes.error || 'You do not have direct push access and creating a fork failed.' },
         { status: forkRes.status || 403 }
       );
     }
-    headOwner = forkRes.data.owner.login;
-    headRepo = forkRes.data.name;
+    forkOwner = forkRes.data.owner.login;
+    forkRepo = forkRes.data.name;
 
-    // Poll until GitHub finishes initializing the fork's target branch ref
     let forkReady = false;
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 8; attempt++) {
       const forkRef = await githubFetchJson<{ object: { sha: string } }>(
-        `/repos/${encodeURIComponent(headOwner)}/${encodeURIComponent(headRepo)}/git/ref/heads/${encodeURIComponent(parsedBody.targetBranch)}`,
+        `/repos/${encodeURIComponent(forkOwner)}/${encodeURIComponent(forkRepo)}/git/ref/heads/${encodeURIComponent(targetBranch)}`,
         token
       );
       if (forkRef.ok && forkRef.data?.object?.sha) {
-        if (forkRef.data.object.sha !== latestBaseSha) {
-          await githubFetchJson(
-            `/repos/${encodeURIComponent(headOwner)}/${encodeURIComponent(headRepo)}/merge-upstream`,
-            token,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ branch: parsedBody.targetBranch }),
-            }
-          );
-        }
+        baseRefSha = forkRef.data.object.sha;
         forkReady = true;
         break;
       }
       await new Promise((r) => setTimeout(r, 1200));
     }
+
     if (!forkReady) {
       return NextResponse.json(
-        { error: 'GitHub is still initializing your fork. Please retry submitting in a few seconds.' },
+        { error: 'GitHub is still initializing your fork. Please retry pushing in a few seconds.' },
         { status: 409 }
       );
     }
   }
 
-  // Create contribution branch (handle duplicate branch names cleanly on retry)
-  let effectiveBranch = branchName;
+  const { headOwner, headRepo, usedFork } = resolveHeadTarget({
+    repoOwner: parsedRepo.owner,
+    repoName: parsedRepo.repo,
+    hasDirectPush,
+    authenticatedUserLogin: userRes.data.login,
+    forkOwner,
+    forkRepo,
+  });
+
+  let effectiveBranch = requestedBranch;
   let refRes = await githubFetchJson<{ ref: string; object: { sha: string } }>(
     `/repos/${encodeURIComponent(headOwner)}/${encodeURIComponent(headRepo)}/git/refs`,
     token,
@@ -197,12 +191,13 @@ export async function POST(req: NextRequest) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ref: `refs/heads/${effectiveBranch}`,
-        sha: latestBaseSha,
+        sha: baseRefSha,
       }),
     }
   );
+
   if (!refRes.ok && refRes.status === 422 && /already exists/i.test(refRes.error || '')) {
-    effectiveBranch = `${branchName}-${Date.now().toString().slice(-4)}`;
+    effectiveBranch = buildSafeBranchName(`${requestedBranch}-${Date.now().toString().slice(-4)}`);
     refRes = await githubFetchJson<{ ref: string; object: { sha: string } }>(
       `/repos/${encodeURIComponent(headOwner)}/${encodeURIComponent(headRepo)}/git/refs`,
       token,
@@ -211,11 +206,12 @@ export async function POST(req: NextRequest) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ref: `refs/heads/${effectiveBranch}`,
-          sha: latestBaseSha,
+          sha: baseRefSha,
         }),
       }
     );
   }
+
   if (!refRes.ok) {
     return NextResponse.json(
       { error: refRes.error || 'Could not create contribution branch on GitHub.' },
@@ -223,37 +219,43 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Lookup existing file SHA on that branch
   const encodedPath = parsedBody.filePath.split('/').map(encodeURIComponent).join('/');
   const existingFile = await githubFetchJson<{ sha?: string }>(
     `/repos/${encodeURIComponent(headOwner)}/${encodeURIComponent(headRepo)}/contents/${encodedPath}?ref=${encodeURIComponent(effectiveBranch)}`,
     token
   );
+  const existingSha = existingFile.ok ? existingFile.data?.sha : undefined;
 
-  // Commit patched file content
-  const commitRes = await githubFetchJson<{ commit: { sha: string } }>(
+  const commitRes = await githubFetchJson<{
+    commit: { sha: string; html_url?: string };
+  }>(
     `/repos/${encodeURIComponent(headOwner)}/${encodeURIComponent(headRepo)}/contents/${encodedPath}`,
     token,
     {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: `${parsedBody.title} (DrCode approved patch)`,
+        message: `${parsedBody.title} (DrCode fix)`,
         content: Buffer.from(parsedBody.proposedContent, 'utf8').toString('base64'),
         branch: effectiveBranch,
-        ...(existingFile.data?.sha ? { sha: existingFile.data.sha } : {}),
+        ...(existingSha ? { sha: existingSha } : {}),
       }),
     }
   );
-  if (!commitRes.ok || !commitRes.data) {
+
+  if (!commitRes.ok || !commitRes.data?.commit?.sha) {
     return NextResponse.json(
       { error: commitRes.error || 'Could not commit approved patch file to branch.' },
       { status: commitRes.status || 400 }
     );
   }
 
-  // Open pull request against intended upstream branch
-  const headRef = headOwner === parsedRepo.owner ? effectiveBranch : `${headOwner}:${effectiveBranch}`;
+  const commitSha = commitRes.data.commit.sha;
+  const commitUrl =
+    commitRes.data.commit.html_url ||
+    `https://github.com/${headOwner}/${headRepo}/commit/${commitSha}`;
+
+  const headRef = usedFork ? `${headOwner}:${effectiveBranch}` : effectiveBranch;
   const prRes = await githubFetchJson<{ number: number; html_url: string }>(
     `/repos/${encodeURIComponent(parsedRepo.owner)}/${encodeURIComponent(parsedRepo.repo)}/pulls`,
     token,
@@ -264,13 +266,19 @@ export async function POST(req: NextRequest) {
         title: parsedBody.title,
         body: parsedBody.body,
         head: headRef,
-        base: parsedBody.targetBranch,
+        base: targetBranch,
       }),
     }
   );
+
   if (!prRes.ok || !prRes.data) {
     return NextResponse.json(
-      { error: prRes.error || 'Branch committed, but opening pull request failed.' },
+      {
+        error: prRes.error || 'Commit pushed to branch, but opening pull request failed.',
+        branchName: effectiveBranch,
+        commitSha,
+        commitUrl,
+      },
       { status: prRes.status || 400 }
     );
   }
@@ -280,7 +288,9 @@ export async function POST(req: NextRequest) {
     githubNumber: prRes.data.number,
     githubUrl: prRes.data.html_url,
     branchName: effectiveBranch,
-    commitSha: commitRes.data.commit.sha,
+    commitSha,
+    commitUrl,
+    usedFork,
     status: 'submitted',
   });
 }

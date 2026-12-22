@@ -1,5 +1,16 @@
 import { isSafeBranchName, isSafeRepoPath } from './github-parse';
-import { SESSION_COOKIE_NAME, getSessionToken, parseCookieHeader } from './oauth';
+import {
+  CRED_COOKIE_NAME,
+  GITHUB_SESSION_COOKIE,
+  GITHUB_VAULT_COOKIE,
+  SESSION_COOKIE_NAME,
+  decryptCredentialVault,
+  getCredentialSession,
+  getSessionToken,
+  parseCookieHeader,
+  verifySignedSessionValue,
+  type CredentialSessionEntry,
+} from './oauth';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 
@@ -17,15 +28,46 @@ export function buildGitHubHeaders(token?: string | null): Record<string, string
 }
 
 export function getSessionIdFromRequest(req: Request): string | undefined {
-  return parseCookieHeader(req.headers.get('cookie'), SESSION_COOKIE_NAME);
+  const cookieHeader = req.headers.get('cookie');
+  const signedGithubSession = verifySignedSessionValue(
+    parseCookieHeader(cookieHeader, GITHUB_SESSION_COOKIE)
+  );
+  if (signedGithubSession) return signedGithubSession;
+  return parseCookieHeader(cookieHeader, SESSION_COOKIE_NAME);
+}
+
+export function getCredentialSessionFromRequest(req: Request): CredentialSessionEntry | null {
+  const cookieHeader = req.headers.get('cookie');
+
+  const vault = decryptCredentialVault(parseCookieHeader(cookieHeader, GITHUB_VAULT_COOKIE));
+  if (vault?.githubToken) return vault;
+
+  const vaultHeader = req.headers.get('x-drcode-gh-vault');
+  const fromHeader = decryptCredentialVault(vaultHeader);
+  if (fromHeader?.githubToken) return fromHeader;
+
+  const credId = parseCookieHeader(cookieHeader, CRED_COOKIE_NAME);
+  const fromCred = getCredentialSession(credId);
+  if (fromCred) return fromCred;
+
+  const signedGithubSession = verifySignedSessionValue(
+    parseCookieHeader(cookieHeader, GITHUB_SESSION_COOKIE)
+  );
+  const fromSigned = getCredentialSession(signedGithubSession ?? undefined);
+  if (fromSigned) return fromSigned;
+
+  const oauthSessionId = parseCookieHeader(cookieHeader, SESSION_COOKIE_NAME);
+  return getCredentialSession(oauthSessionId);
 }
 
 /**
  * Reads the authenticated GitHub access token strictly from the server-side
- * HttpOnly OAuth session cookie. Public repository reads work cleanly when this
- * returns null.
+ * HttpOnly credential session (Settings PAT) or OAuth session cookie.
+ * Public repository reads work cleanly when this returns null.
  */
 export function getGitHubTokenFromRequest(req: Request): string | null {
+  const cred = getCredentialSessionFromRequest(req);
+  if (cred?.githubToken) return cred.githubToken;
   const sessionId = getSessionIdFromRequest(req);
   return getSessionToken(sessionId);
 }
@@ -70,8 +112,8 @@ export async function githubFetchJson<T>(
       } catch {
         // ignore JSON parse failure
       }
-      if (res.status === 403 && rateRemaining === '0') {
-        message = 'GitHub public API rate limit reached. Connect your GitHub account in Integrations for higher limits.';
+      if ((res.status === 403 || res.status === 429) && rateRemaining === '0') {
+        message = 'GitHub temporarily throttled API requests. Please try again in a moment.';
       }
       return { ok: false, status: res.status, data: null, error: message, rateRemaining, scopes };
     }
@@ -102,6 +144,33 @@ export async function fetchGitHubFileContent(
     return { ok: false, error: 'Invalid branch or commit reference.', status: 400 };
   }
   const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+
+  if (!token) {
+    try {
+      const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(ref)}/${encodedPath}`;
+      const rawRes = await fetch(rawUrl, {
+        headers: { 'User-Agent': 'DrCode-Platform' },
+        cache: 'no-store',
+      });
+      if (rawRes.ok) {
+        const contentLength = Number(rawRes.headers.get('content-length') || 0);
+        if (contentLength > 400_000) {
+          return { ok: false, error: 'File exceeds the 400 KB browser inspection limit.', status: 413 };
+        }
+        const content = await rawRes.text();
+        if (Buffer.byteLength(content, 'utf8') > 400_000) {
+          return { ok: false, error: 'File exceeds the 400 KB browser inspection limit.', status: 413 };
+        }
+        return { ok: true, content, size: Buffer.byteLength(content, 'utf8') };
+      }
+      if (rawRes.status === 404) {
+        return { ok: false, error: 'File not found on GitHub.', status: 404 };
+      }
+    } catch {
+      // Fall through to GitHub REST API if raw CDN fails transiently
+    }
+  }
+
   const res = await githubFetchJson<{
     type?: string;
     encoding?: string;

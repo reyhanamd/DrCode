@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
 
 const WORKFLOW = [
@@ -31,9 +32,9 @@ const CAPABILITY_STATUS = [
     detail: 'Commit SHA snapshots, tech detection, symbol/import/API/DB model extraction, hygiene rules, test discovery, and live OSV.dev CVE checks.',
   },
   {
-    system: 'AI Investigation, Repair & Independent Review',
+    system: 'Automated Investigation, Repair & Independent Review',
     status: 'Live',
-    detail: 'Server-side Gemini Interactions API with prompt-injection fencing, full-file patch generation, unified diff computation, and separate reviewer critique.',
+    detail: 'Managed server-side engine with prompt-injection fencing, full-file patch generation, unified diff computation, and separate reviewer critique.',
   },
   {
     system: 'Browser Preview',
@@ -60,7 +61,7 @@ const CAPABILITY_STATUS = [
 const SECURITY_BOUNDARIES = [
   {
     plane: 'Trusted Control Plane',
-    items: 'Authentication, Firestore database, GitHub request validation, server-side Gemini calls, SHA-256 approval hash verification, and audit logging.',
+    items: 'Authentication, Firestore database, GitHub request validation, managed server-side code analysis, SHA-256 approval hash verification, and audit logging.',
   },
   {
     plane: 'Untrusted Execution Plane',
@@ -73,8 +74,18 @@ export default function DocsPage() {
     <div className="min-h-screen bg-white text-[#111318]">
       <header className="w-full border-b border-[#e6e8ec] sticky top-0 z-30 bg-white/95 backdrop-blur-sm">
         <div className="max-w-[1200px] mx-auto h-16 px-6 md:px-10 flex items-center justify-between gap-6">
-          <Link href="/" className="text-[17px] font-semibold tracking-tight text-[#111318] whitespace-nowrap shrink-0">
-            DrCode
+          <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
+            <Image
+              src="/assets/drcode/drcode-logo.png"
+              alt="DrCode"
+              width={32}
+              height={32}
+              className="rounded-lg object-cover border border-[#e6e8ec]"
+              referrerPolicy="no-referrer"
+            />
+            <span className="text-[17px] font-semibold tracking-tight text-[#111318]">
+              DrCode
+            </span>
           </Link>
           <nav className="hidden md:flex items-center gap-7 text-[14px] text-[#5a6270]" aria-label="Primary">
             <Link href="/#workflow" className="hover:text-[#111318] transition-colors whitespace-nowrap">How it works</Link>
@@ -100,6 +111,25 @@ export default function DocsPage() {
           <p className="text-[16px] leading-[1.65] text-[#5a6270]">
             Every capability in DrCode runs on real fetched repositories and explicit human approval. Features requiring external infrastructure are marked plainly rather than simulated.
           </p>
+        </section>
+
+        <section className="pb-12 border-b border-[#e6e8ec]">
+          <h2 className="text-[22px] font-semibold tracking-tight text-[#111318] mb-3">
+            DrCode Workspace Preview
+          </h2>
+          <p className="text-[14.5px] text-[#5a6270] mb-5">
+            Find the problems. Fix with intelligence. Contribute with confidence.
+          </p>
+          <div className="rounded-2xl overflow-hidden border border-[#e6e8ec] shadow-lg bg-[#f5f6ff]">
+            <Image
+              src="/assets/drcode/screenshot.png"
+              alt="DrCode dashboard screenshot showing repository audit and Pull Request workflow"
+              width={1440}
+              height={900}
+              className="w-full h-auto block"
+              referrerPolicy="no-referrer"
+            />
+          </div>
         </section>
 
         <section className="pb-12 border-b border-[#e6e8ec]">
@@ -153,10 +183,10 @@ export default function DocsPage() {
           </div>
           <div className="mt-8 pt-6 border-t border-[#e6e8ec] text-[14px] text-[#5a6270] space-y-2 max-w-3xl">
             <p>
-              All repository files passed to Gemini are wrapped inside explicit untrusted-data boundaries to resist prompt injection. Secret formats are redacted prior to storage or snippet display.
+              All repository files passed to the managed analysis engine are wrapped inside explicit untrusted-data boundaries to resist prompt injection. Secret formats are redacted prior to storage or snippet display.
             </p>
             <p>
-              GitHub OAuth access tokens are stored strictly on the server inside an HttpOnly session cookie; no token is ever required to browse public repos or exposed to browser scripts, Firestore, or localStorage.
+              GitHub access tokens are encrypted on the server and backed up to your owner-only profile so your connection stays intact across sessions until you explicitly remove it.
             </p>
           </div>
         </section>

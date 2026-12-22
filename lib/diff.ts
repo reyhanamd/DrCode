@@ -70,3 +70,46 @@ export async function computeContributionHash(input: {
   });
   return sha256Hex(canonical);
 }
+
+/**
+ * Applies targeted search/replace hunks sequentially to file content.
+ * Matches exact substrings first, then falls back to normalized LF matching.
+ */
+export function applyTargetedEdits(
+  originalContent: string,
+  edits: Array<{ search: string; replace: string }>
+): { content: string; appliedCount: number } {
+  let content = originalContent;
+  let appliedCount = 0;
+
+  for (const edit of edits) {
+    if (!edit.search || edit.search === edit.replace) continue;
+    const idx = content.indexOf(edit.search);
+    if (idx !== -1) {
+      content =
+        content.slice(0, idx) +
+        edit.replace +
+        content.slice(idx + edit.search.length);
+      appliedCount++;
+      continue;
+    }
+
+    // Normalized LF fallback in case the file uses CRLF or model omitted \r
+    const lfContent = content.replace(/\r\n/g, '\n');
+    const lfSearch = edit.search.replace(/\r\n/g, '\n');
+    const lfIdx = lfContent.indexOf(lfSearch);
+    if (lfIdx !== -1 && lfSearch !== edit.replace.replace(/\r\n/g, '\n')) {
+      const updatedLf =
+        lfContent.slice(0, lfIdx) +
+        edit.replace.replace(/\r\n/g, '\n') +
+        lfContent.slice(lfIdx + lfSearch.length);
+      content = originalContent.includes('\r\n')
+        ? updatedLf.replace(/\n/g, '\r\n')
+        : updatedLf;
+      appliedCount++;
+    }
+  }
+
+  return { content, appliedCount };
+}
+

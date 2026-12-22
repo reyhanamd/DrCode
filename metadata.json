@@ -1,6 +1,8 @@
 {
   "name": "DrCode",
-  "description": "AI-powered open-source repository intelligence, code repair, and GitHub contribution platform.",
+  "description": "Autonomous repository security & code-quality auditor with AI-assisted repairs and automatic GitHub pull-request publishing.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

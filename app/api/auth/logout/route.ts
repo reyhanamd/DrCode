@@ -1,25 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  CRED_COOKIE_NAME,
+  GITHUB_SESSION_COOKIE,
+  GITHUB_VAULT_COOKIE,
   SESSION_COOKIE_NAME,
-  deleteSessionToken,
-  isAllowedRequestOrigin,
+  buildSessionCookieOptions,
+  clearCredentialFields,
+  parseCookieHeader,
+  verifySignedSessionValue,
 } from '@/lib/oauth';
 
-export async function POST(request: NextRequest) {
-  if (!isAllowedRequestOrigin(request.headers.get('origin') ?? undefined)) {
-    return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 });
+export async function POST(req: NextRequest) {
+  const cookieHeader = req.headers.get('cookie');
+  const credId = parseCookieHeader(cookieHeader, CRED_COOKIE_NAME);
+  const signedId = verifySignedSessionValue(parseCookieHeader(cookieHeader, GITHUB_SESSION_COOKIE));
+  const oauthId = parseCookieHeader(cookieHeader, SESSION_COOKIE_NAME);
+
+  for (const id of new Set([credId, signedId, oauthId].filter((v): v is string => Boolean(v)))) {
+    clearCredentialFields(id, ['github', 'githubToken', 'githubLogin', 'githubAvatar', 'authSource']);
   }
 
-  const sessionId = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  deleteSessionToken(sessionId);
+  const clearOpts = buildSessionCookieOptions(req, 0);
 
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE_NAME, '', {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
-    path: '/',
-    maxAge: 0,
-  });
-  return response;
+  const res = NextResponse.json({ loggedOut: true });
+  res.cookies.set(GITHUB_VAULT_COOKIE, '', clearOpts);
+  res.cookies.set(CRED_COOKIE_NAME, '', clearOpts);
+  res.cookies.set(GITHUB_SESSION_COOKIE, '', clearOpts);
+  res.cookies.set(SESSION_COOKIE_NAME, '', clearOpts);
+  return res;
 }

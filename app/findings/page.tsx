@@ -166,6 +166,7 @@ function FindingsContent() {
             <option value="needs_verification">Needs verification</option>
             <option value="verified">Verified</option>
             <option value="fix_generated">Fix generated</option>
+            <option value="submitted">PR Sent · Marked</option>
             <option value="false_positive">False positive</option>
             <option value="duplicate">Duplicate</option>
           </select>
@@ -305,7 +306,13 @@ function FindingsContent() {
                     {f.category}
                   </td>
                   <td className="py-3.5 pr-4 align-top text-[#5a6270] whitespace-nowrap">
-                    {f.status.replaceAll('_', ' ')}
+                    {f.status === 'submitted' ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11.5px] font-semibold text-emerald-700">
+                        PR Sent · Marked
+                      </span>
+                    ) : (
+                      f.status.replaceAll('_', ' ')
+                    )}
                   </td>
                   <td className="py-3.5 align-top text-right tabular-nums text-[#353b45] whitespace-nowrap">
                     {Math.round(f.confidence * 100)}%

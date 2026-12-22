@@ -41,6 +41,10 @@ export interface UserProfile {
   maxFilesPerScan?: number;
   enableOsvScan?: boolean;
   enableDocCheck?: boolean;
+  githubVaultToken?: string;
+  githubTokenHint?: string;
+  githubLogin?: string;
+  githubMethod?: string;
   createdAt: unknown;
   updatedAt: unknown;
 }

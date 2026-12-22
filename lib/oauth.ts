@@ -1,145 +1,224 @@
 import crypto from 'node:crypto';
 import type { GitHubUserInfo } from './types';
 
-const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const MAX_PENDING_STATES = 1000;
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-const MAX_SESSIONS = 5000;
+export const PRODUCTION_DOMAIN = 'https://drcode03.vercel.app';
+export const PRODUCTION_CALLBACK_URL = `${PRODUCTION_DOMAIN}/auth/callback`;
+export const PRODUCTION_ORIGINS = [
+  'https://drcode03.vercel.app',
+  'https://www.drcode03.vercel.app',
+] as const;
 
-interface PendingStateEntry {
-  nonceHash: string;
-  expiresAt: number;
-}
+export const GITHUB_SESSION_COOKIE = 'drcode_github_session';
+export const GITHUB_VAULT_COOKIE = 'drcode_gh_vault';
+export const OAUTH_STATE_COOKIE = 'drcode_oauth_state';
+export const CRED_COOKIE_NAME = 'drcode_cred_session';
+export const SESSION_COOKIE_NAME = 'oauth_session';
 
-interface SessionEntry {
-  accessToken: string;
-  user?: GitHubUserInfo;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export interface CredentialSessionEntry {
+  githubToken?: string;
+  githubLogin?: string;
+  githubAvatar?: string;
+  authSource?: 'oauth' | 'pat';
+  githubUser?: GitHubUserInfo;
   expiresAt: number;
 }
 
 const globalStore = globalThis as typeof globalThis & {
-  __oauthPendingStates?: Map<string, PendingStateEntry>;
-  __oauthSessions?: Map<string, SessionEntry>;
+  __credentialSessions?: Map<string, CredentialSessionEntry>;
+  __oauthStates?: Map<string, { nonce: string; expiresAt: number }>;
 };
 
-const pendingStates = (globalStore.__oauthPendingStates ??= new Map());
-const sessions = (globalStore.__oauthSessions ??= new Map());
+const credentialSessions = (globalStore.__credentialSessions ??= new Map());
+const oauthStates = (globalStore.__oauthStates ??= new Map());
 
-export const STATE_COOKIE_NAME = 'oauth_state_nonce';
-export const SESSION_COOKIE_NAME = 'oauth_session';
+const HMAC_SECRET =
+  process.env.COOKIE_SECRET ||
+  process.env.NEXTAUTH_SECRET ||
+  process.env.GITHUB_CLIENT_SECRET ||
+  'drcode-secure-hmac-secret-key-2026';
+
+const VAULT_KEY = crypto.createHash('sha256').update(`drcode-vault:${HMAC_SECRET}`).digest();
+
+export function encryptCredentialVault(
+  entry: Omit<CredentialSessionEntry, 'expiresAt'>,
+  ttlMs = SESSION_TTL_MS
+): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', VAULT_KEY, iv);
+  const payload = JSON.stringify({ ...entry, expiresAt: Date.now() + ttlMs });
+  const encrypted = Buffer.concat([cipher.update(payload, 'utf8'), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return `${iv.toString('base64url')}.${authTag.toString('base64url')}.${encrypted.toString('base64url')}`;
+}
+
+export function decryptCredentialVault(
+  token: string | undefined | null
+): CredentialSessionEntry | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const iv = Buffer.from(parts[0], 'base64url');
+    const authTag = Buffer.from(parts[1], 'base64url');
+    const ciphertext = Buffer.from(parts[2], 'base64url');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', VAULT_KEY, iv);
+    decipher.setAuthTag(authTag);
+    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+    const parsed = JSON.parse(decrypted) as CredentialSessionEntry;
+    if (!parsed || typeof parsed.expiresAt !== 'number' || parsed.expiresAt <= Date.now()) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function buildSessionCookieOptions(req: Request, maxAgeSeconds: number) {
+  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const origin = req.headers.get('origin') || '';
+  const urlIsHttps = req.url.startsWith('https://');
+  const isLocalHttp =
+    !urlIsHttps &&
+    forwardedProto !== 'https' &&
+    !origin.startsWith('https://');
+
+  if (isLocalHttp) {
+    return {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax' as const,
+      path: '/',
+      maxAge: maxAgeSeconds,
+    };
+  }
+  return {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none' as const,
+    partitioned: true,
+    path: '/',
+    maxAge: maxAgeSeconds,
+  };
+}
+
+export function signSessionValue(val: string): string {
+  const hmac = crypto.createHmac('sha256', HMAC_SECRET).update(val).digest('base64url');
+  return `${val}.${hmac}`;
+}
+
+export function verifySignedSessionValue(signed: string | undefined | null): string | null {
+  if (!signed || typeof signed !== 'string') return null;
+  const lastDot = signed.lastIndexOf('.');
+  if (lastDot === -1) return null;
+  const val = signed.slice(0, lastDot);
+  const signature = signed.slice(lastDot + 1);
+  const expected = crypto.createHmac('sha256', HMAC_SECRET).update(val).digest('base64url');
+  if (signature.length !== expected.length) return null;
+  try {
+    if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+  } catch {
+    return null;
+  }
+  return val;
+}
+
+export function createSessionId(): string {
+  return crypto.randomBytes(32).toString('hex');
+}
+
+export function sanitizePostAuthPath(raw: unknown): string {
+  if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) {
+    return '/';
+  }
+  return raw;
+}
 
 export function getAppUrl(): string {
-  const raw = process.env['APP_URL'] || 'http://localhost:3000';
-  return raw.replace(/\/+$/, '');
+  return PRODUCTION_DOMAIN;
 }
 
-export function getExpectedOrigin(): string {
-  return new URL(getAppUrl()).origin;
-}
-
-export function isAllowedRequestOrigin(originHeader: string | undefined): boolean {
-  if (!originHeader) return false;
+export function isAllowedRequestOrigin(origin?: string | null, host?: string | null): boolean {
+  if (!origin) return true;
   try {
-    return new URL(originHeader).origin === getExpectedOrigin();
+    const parsed = new URL(origin);
+    const normalized = parsed.origin.toLowerCase();
+    if (PRODUCTION_ORIGINS.some((allowed) => allowed.toLowerCase() === normalized)) {
+      return true;
+    }
+    const configuredAppUrl = (process.env['APP_URL'] || process.env['NEXT_PUBLIC_APP_URL'] || '').trim();
+    if (configuredAppUrl) {
+      try {
+        if (new URL(configuredAppUrl).origin.toLowerCase() === normalized) {
+          return true;
+        }
+      } catch {
+        // ignore malformed env URL
+      }
+    }
+    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+      return true;
+    }
+    if (host && parsed.host.toLowerCase() === host.toLowerCase()) {
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
 }
 
-export function getRedirectUri(callbackPath = '/auth/callback'): string {
-  return `${getAppUrl()}${callbackPath}`;
-}
-
-export function isGitHubOAuthConfigured(): boolean {
-  return Boolean(process.env['GITHUB_CLIENT_ID'] && process.env['GITHUB_CLIENT_SECRET']);
-}
-
-function sha256Hex(value: string): string {
-  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
-}
-
-export function createOAuthState(): { state: string; nonce: string } {
-  const now = Date.now();
-  for (const [key, entry] of pendingStates.entries()) {
-    if (entry.expiresAt <= now) pendingStates.delete(key);
+export function resolveRedirectUriForRequest(originOrHeaders?: string | { origin?: string | null; host?: string | null } | null | undefined): string {
+  const origin = typeof originOrHeaders === 'string' ? originOrHeaders : (originOrHeaders as { origin?: string })?.origin;
+  if (origin && (origin.includes('localhost:') || origin.includes('127.0.0.1:'))) {
+    return `${origin}/auth/callback`;
   }
-  while (pendingStates.size >= MAX_PENDING_STATES) {
-    const oldestKey = pendingStates.keys().next().value;
-    if (!oldestKey) break;
-    pendingStates.delete(oldestKey);
-  }
-  const state = crypto.randomBytes(32).toString('hex');
-  const nonce = crypto.randomBytes(32).toString('hex');
-  pendingStates.set(state, {
-    nonceHash: sha256Hex(nonce),
-    expiresAt: now + STATE_TTL_MS,
-  });
-  return { state, nonce };
+  return `${PRODUCTION_DOMAIN}/auth/callback`;
 }
 
-export function consumeOAuthState(
-  incomingState: string | undefined,
-  cookieNonce: string | undefined
-): boolean {
-  if (!incomingState || !cookieNonce) return false;
-  const entry = pendingStates.get(incomingState);
-  if (!entry) return false;
-  pendingStates.delete(incomingState); // Single-use
-  if (entry.expiresAt <= Date.now()) return false;
-
-  const expectedBuf = Buffer.from(entry.nonceHash, 'utf8');
-  const actualBuf = Buffer.from(sha256Hex(cookieNonce), 'utf8');
-  return (
-    expectedBuf.length === actualBuf.length &&
-    crypto.timingSafeEqual(expectedBuf, actualBuf)
-  );
+export function createOAuthState(nextPath = '/'): { state: string; nonce: string; redirectUri: string } {
+  const nonce = crypto.randomBytes(24).toString('hex');
+  const payload = Buffer.from(JSON.stringify({ nonce, nextPath }), 'utf8').toString('base64url');
+  oauthStates.set(nonce, { nonce, expiresAt: Date.now() + 10 * 60 * 1000 });
+  return { state: payload, nonce, redirectUri: `${PRODUCTION_DOMAIN}/auth/callback` };
 }
 
-export function saveSessionToken(
-  sessionId: string,
-  accessToken: string,
-  user?: GitHubUserInfo
-): void {
-  const now = Date.now();
-  for (const [key, entry] of sessions.entries()) {
-    if (entry.expiresAt <= now) sessions.delete(key);
+export function consumeOAuthStateWithMeta(stateStr: string | undefined, expectedNonce: string | undefined): { valid: boolean; nextPath: string; redirectUri?: string } {
+  if (!stateStr || !expectedNonce) return { valid: false, nextPath: '/' };
+  try {
+    const decoded = JSON.parse(Buffer.from(stateStr, 'base64url').toString('utf8')) as {
+      nonce?: string;
+      nextPath?: string;
+    };
+    if (!decoded.nonce || decoded.nonce !== expectedNonce) {
+      return { valid: false, nextPath: '/' };
+    }
+    const entry = oauthStates.get(expectedNonce);
+    if (!entry || entry.expiresAt <= Date.now()) {
+      return { valid: false, nextPath: '/' };
+    }
+    oauthStates.delete(expectedNonce);
+    return { valid: true, nextPath: sanitizePostAuthPath(decoded.nextPath), redirectUri: `${PRODUCTION_DOMAIN}/auth/callback` };
+  } catch {
+    return { valid: false, nextPath: '/' };
   }
-  while (sessions.size >= MAX_SESSIONS) {
-    const oldestKey = sessions.keys().next().value;
-    if (!oldestKey) break;
-    sessions.delete(oldestKey);
-  }
-  sessions.set(sessionId, {
-    accessToken,
-    user,
-    expiresAt: now + SESSION_TTL_MS,
-  });
 }
 
-export function getSessionEntry(sessionId: string | undefined): SessionEntry | null {
-  if (!sessionId) return null;
-  const entry = sessions.get(sessionId);
+export function getCredentialSession(credId: string | undefined): CredentialSessionEntry | null {
+  if (!credId) return null;
+  const entry = credentialSessions.get(credId);
   if (!entry) return null;
   if (entry.expiresAt <= Date.now()) {
-    sessions.delete(sessionId);
+    credentialSessions.delete(credId);
     return null;
   }
   return entry;
 }
 
 export function getSessionToken(sessionId: string | undefined): string | null {
-  return getSessionEntry(sessionId)?.accessToken ?? null;
-}
-
-export function updateSessionUser(sessionId: string, user: GitHubUserInfo): void {
-  const entry = sessions.get(sessionId);
-  if (entry && entry.expiresAt > Date.now()) {
-    entry.user = user;
-  }
-}
-
-export function deleteSessionToken(sessionId: string | undefined): void {
-  if (sessionId) sessions.delete(sessionId);
+  return getCredentialSession(sessionId)?.githubToken ?? null;
 }
 
 export function parseCookieHeader(header: string | null, name: string): string | undefined {
@@ -150,42 +229,71 @@ export function parseCookieHeader(header: string | null, name: string): string |
     if (idx === -1) continue;
     const k = part.slice(0, idx).trim();
     if (k === name) {
-      const val = part.slice(idx + 1).trim();
       try {
-        return decodeURIComponent(val);
+        return decodeURIComponent(part.slice(idx + 1).trim());
       } catch {
-        return val;
+        return part.slice(idx + 1).trim();
       }
     }
   }
   return undefined;
 }
 
-export function renderOAuthCallbackHtml(success: boolean, errorMessage?: string): string {
-  const payload = success
-    ? { type: 'OAUTH_AUTH_SUCCESS' }
-    : { type: 'OAUTH_AUTH_ERROR', error: errorMessage || 'Authentication failed' };
-  const safeJson = JSON.stringify(payload).replace(/</g, '\\u003c');
-  const statusText = success
-    ? 'GitHub connected. This window will close automatically.'
-    : 'GitHub connection failed. You can close this window and try again.';
+export function upsertCredentialSession(
+  existingCredId: string | undefined,
+  updates: Partial<Omit<CredentialSessionEntry, 'expiresAt'>>
+): { credId: string; entry: CredentialSessionEntry } {
+  const now = Date.now();
+  for (const [key, entry] of credentialSessions.entries()) {
+    if (entry.expiresAt <= now) credentialSessions.delete(key);
+  }
+  const credId = existingCredId && /^[a-f0-9]{24,128}$/.test(existingCredId) ? existingCredId : createSessionId();
+  const current = credentialSessions.get(credId);
+  const next: CredentialSessionEntry = {
+    ...(current || {}),
+    ...updates,
+    expiresAt: now + SESSION_TTL_MS,
+  };
+  credentialSessions.set(credId, next);
+  return { credId, entry: next };
+}
 
-  return `<!doctype html>
-<html>
-  <head><meta charset="utf-8" /><title>GitHub Connection</title></head>
-  <body style="font-family:system-ui,sans-serif;padding:24px;color:#17153b;">
-    <script>
-      (function () {
-        var msg = ${safeJson};
-        if (window.opener) {
-          window.opener.postMessage(msg, window.location.origin);
-          window.close();
-        } else {
-          window.location.href = '/integrations';
-        }
-      })();
-    </script>
-    <p>${statusText}</p>
-  </body>
-</html>`;
+export function clearCredentialFields(
+  credId: string | undefined,
+  fields: Array<'github' | 'githubToken' | 'githubLogin' | 'githubAvatar' | 'authSource' | 'all'>
+): void {
+  if (!credId) return;
+  if (fields.includes('all')) {
+    credentialSessions.delete(credId);
+    return;
+  }
+  const current = credentialSessions.get(credId);
+  if (!current) return;
+  if (fields.includes('github') || fields.includes('githubToken')) {
+    delete current.githubToken;
+    delete current.githubLogin;
+    delete current.githubAvatar;
+    delete current.authSource;
+    delete current.githubUser;
+  }
+  if (!current.githubToken) {
+    credentialSessions.delete(credId);
+  } else {
+    credentialSessions.set(credId, current);
+  }
+}
+
+export function maskSecretHint(secret: string | undefined): string | null {
+  const trimmed = secret?.trim();
+  if (!trimmed) return null;
+  if (trimmed.length <= 6) return '••••••';
+  return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
+}
+
+export function deleteSessionToken(sessionId: string | undefined): void {
+  if (sessionId) credentialSessions.delete(sessionId);
+}
+
+export function isGitHubOAuthConfigured(): boolean {
+  return Boolean(process.env['GITHUB_CLIENT_ID'] && process.env['GITHUB_CLIENT_SECRET']);
 }

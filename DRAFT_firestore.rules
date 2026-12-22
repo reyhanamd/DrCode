@@ -1,0 +1,223 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'githubLogin', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && (!('displayName' in data) || isValidString(data.displayName, 0, 120))
+        && (!('photoURL' in data) || isValidString(data.photoURL, 0, 500))
+        && (!('githubLogin' in data) || isValidString(data.githubLogin, 0, 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreference(data, userId) {
+      return data.keys().hasAll(['ownerId', 'strictSecurityCheck', 'autoGeneratePr', 'includeDependencies', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'strictSecurityCheck', 'autoGeneratePr', 'includeDependencies', 'updatedAt'])
+        && data.ownerId == userId
+        && data.strictSecurityCheck is bool
+        && data.autoGeneratePr is bool
+        && data.includeDependencies is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepository(data, userId, repoId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'fullName', 'defaultBranch', 'language',
+          'fileCount', 'findingCount', 'healthLabel', 'scannedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'fullName', 'defaultBranch', 'language',
+          'fileCount', 'findingCount', 'healthLabel', 'scannedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == repoId
+        && data.ownerId == userId
+        && isValidString(data.fullName, 3, 200)
+        && isValidString(data.defaultBranch, 1, 120)
+        && isValidString(data.language, 1, 64)
+        && data.fileCount is number && data.fileCount >= 0 && data.fileCount <= 500000
+        && data.findingCount is number && data.findingCount >= 0 && data.findingCount <= 50000
+        && isValidString(data.healthLabel, 1, 40)
+        && isValidString(data.scannedAt, 1, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinding(data, userId, findingId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'repoId', 'repoFullName', 'title', 'severity',
+          'category', 'filePath', 'lineNumber', 'description', 'snippet', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'repoId', 'repoFullName', 'title', 'severity',
+          'category', 'filePath', 'lineNumber', 'description', 'snippet', 'sectionLog',
+          'status', 'fixedCode', 'prUrl', 'prNumber', 'commitSha', 'commitUrl',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == findingId
+        && data.ownerId == userId
+        && isValidId(data.repoId)
+        && isValidString(data.repoFullName, 3, 200)
+        && isValidString(data.title, 1, 240)
+        && (data.severity in ['critical', 'high', 'medium', 'low'])
+        && isValidString(data.category, 1, 64)
+        && isValidString(data.filePath, 1, 400)
+        && data.lineNumber is number && data.lineNumber >= 1 && data.lineNumber <= 1000000
+        && isValidString(data.description, 1, 4000)
+        && isValidString(data.snippet, 0, 12000)
+        && (!('sectionLog' in data) || isValidString(data.sectionLog, 0, 8000))
+        && (data.status in ['open', 'fixed', 'pushed'])
+        && (!('fixedCode' in data) || isValidString(data.fixedCode, 0, 40000))
+        && (!('prUrl' in data) || isValidString(data.prUrl, 0, 500))
+        && (!('prNumber' in data) || (data.prNumber is number && data.prNumber >= 0 && data.prNumber <= 10000000))
+        && (!('commitSha' in data) || isValidString(data.commitSha, 0, 80))
+        && (!('commitUrl' in data) || isValidString(data.commitUrl, 0, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFixHistory(data, userId, historyId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'findingId', 'repoFullName', 'filePath', 'action', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'findingId', 'repoFullName', 'filePath', 'action',
+          'summary', 'prUrl', 'commitSha', 'commitUrl', 'createdAt'
+        ])
+        && data.id == historyId
+        && data.ownerId == userId
+        && isValidId(data.findingId)
+        && isValidString(data.repoFullName, 3, 200)
+        && isValidString(data.filePath, 1, 400)
+        && (data.action in ['ai_fix', 'manual_edit', 'github_push'])
+        && isValidString(data.summary, 1, 1000)
+        && (!('prUrl' in data) || isValidString(data.prUrl, 0, 500))
+        && (!('commitSha' in data) || isValidString(data.commitSha, 0, 80))
+        && (!('commitUrl' in data) || isValidString(data.commitUrl, 0, 500))
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'githubLogin', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /preferences/{prefId} {
+        allow get: if isValidId(userId) && isValidId(prefId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(prefId)
+          && isOwner(userId)
+          && isValidPreference(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(prefId)
+          && isOwner(userId)
+          && isValidPreference(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['strictSecurityCheck', 'autoGeneratePr', 'includeDependencies', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(prefId) && isOwner(userId);
+      }
+
+      match /repositories/{repoId} {
+        allow get: if isValidId(userId) && isValidId(repoId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(repoId)
+          && isOwner(userId)
+          && isValidRepository(incoming(), userId, repoId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(repoId)
+          && isOwner(userId)
+          && isValidRepository(incoming(), userId, repoId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['defaultBranch', 'language', 'fileCount', 'findingCount', 'healthLabel', 'scannedAt', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(repoId) && isOwner(userId);
+      }
+
+      match /findings/{findingId} {
+        allow get: if isValidId(userId) && isValidId(findingId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(findingId)
+          && isOwner(userId)
+          && isValidFinding(incoming(), userId, findingId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(findingId)
+          && isOwner(userId)
+          && isValidFinding(incoming(), userId, findingId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().repoId == existing().repoId
+          && incoming().filePath == existing().filePath
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().status in ['fixed', 'pushed'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'fixedCode', 'prUrl', 'prNumber', 'commitSha', 'commitUrl', 'updatedAt'])) ||
+            (existing().status != 'pushed' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'severity', 'category', 'lineNumber', 'description', 'snippet', 'sectionLog', 'status', 'fixedCode', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(findingId) && isOwner(userId);
+      }
+
+      match /fix_history/{historyId} {
+        allow get: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(historyId)
+          && isOwner(userId)
+          && isValidFixHistory(incoming(), userId, historyId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+      }
+    }
+  }
+}

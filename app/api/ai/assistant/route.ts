@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { DEFAULT_GEMINI_MODEL, getGeminiClient } from '@/lib/gemini-server';
+import {
+  NVIDIA_FAST_MODEL,
+  NVIDIA_REPAIR_MODEL,
+  callNvidiaChatCompletion,
+} from '@/lib/nvidia-ai';
 
 const assistantSchema = z.object({
   messages: z
@@ -25,29 +29,31 @@ export async function POST(req: NextRequest) {
 
   const startMs = Date.now();
   try {
-    const ai = getGeminiClient();
     const transcript = input.messages
       .map((m) => `${m.role === 'user' ? 'Developer' : 'DrCode'}: ${m.content}`)
       .join('\n\n');
 
-    const interaction = await ai.interactions.create({
-      model: DEFAULT_GEMINI_MODEL,
-      system_instruction:
+    const res = await callNvidiaChatCompletion({
+      model: NVIDIA_FAST_MODEL,
+      fallbackModel: NVIDIA_REPAIR_MODEL,
+      systemInstruction:
         'You are DrCode, a helpful open-source engineering assistant inside the DrCode dashboard. Answer concisely (2-4 short sentences unless asked for detail), never fabricate scan metrics or PR numbers, and remind users to paste a GitHub URL if they want a live repository scan.',
-      input: [
+      userPrompt: [
         input.contextSummary ? `Workspace context:\n${input.contextSummary}\n` : '',
         'Conversation:',
         transcript,
       ]
         .filter(Boolean)
         .join('\n'),
-      store: false,
+      temperature: 0.25,
+      maxTokens: 1024,
+      jsonMode: false,
     });
 
     return NextResponse.json({
-      model: DEFAULT_GEMINI_MODEL,
+      model: 'drcode-ai',
       latencyMs: Date.now() - startMs,
-      reply: interaction.output_text?.trim() || 'No response returned.',
+      reply: res.text,
     });
   } catch (err) {
     return NextResponse.json(

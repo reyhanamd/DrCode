@@ -1,13 +1,21 @@
-import { defineConfig } from "eslint/config";
-import next from "eslint-config-next";
-import firebaseRulesPlugin from "@firebase/eslint-plugin-security-rules";
+import { FlatCompat } from '@eslint/eslintrc';
+import firebaseRulesPlugin from '@firebase/eslint-plugin-security-rules';
+import { dirname } from 'path';
+import { fileURLToPath } from 'url';
 
-export default defineConfig([
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const compat = new FlatCompat({
+  baseDirectory: __dirname,
+});
+
+const eslintConfig = [
   {
-    ignores: ["dist/**/*", ".next/**/*", "node_modules/**/*"],
+    ignores: ['.next/**', 'node_modules/**', 'dist/**', '.playwright-cli/**', 'next-env.d.ts'],
   },
-  {
-    extends: [...next],
-  },
-  firebaseRulesPlugin.configs["flat/recommended"],
-]);
+  ...compat.extends('next/core-web-vitals', 'next/typescript'),
+  firebaseRulesPlugin.configs['flat/recommended'],
+];
+
+export default eslintConfig;

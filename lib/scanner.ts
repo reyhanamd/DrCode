@@ -34,6 +34,23 @@ export interface ExtractedSymbol {
   line: number;
 }
 
+export type RepoSectionName =
+  | 'Security & Auth'
+  | 'Backend & API'
+  | 'Frontend & UI'
+  | 'Database & Models'
+  | 'Config & CI/CD'
+  | 'Dependencies'
+  | 'Tests & Quality'
+  | 'Documentation';
+
+export interface RepoSectionSummary {
+  section: RepoSectionName;
+  filesTotal: number;
+  filesChecked: number;
+  issuesCount: number;
+}
+
 interface StaticRule {
   id: string;
   title: string;
@@ -63,6 +80,19 @@ const STATIC_RULES: StaticRule[] = [
     suggestedFix: 'Replace eval()/Function() with structured parsing (JSON.parse) or an explicit lookup map.',
   },
   {
+    id: 'bug-eval-timer-string',
+    title: 'String passed to setTimeout/setInterval triggers implicit eval',
+    category: 'security',
+    severity: 'high',
+    confidence: 0.85,
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.html'],
+    pattern: /\b(?:setTimeout|setInterval)\s*\(\s*['"`]/,
+    description: 'Passing a string literal or template to setTimeout/setInterval evaluates code dynamically at runtime.',
+    rootCause: 'Timer APIs compile string first arguments like eval().',
+    potentialImpact: 'Breaks strict CSP policies and increases XSS risk if interpolated.',
+    suggestedFix: 'Pass a function reference or arrow function callback instead of a string.',
+  },
+  {
     id: 'sec-dangerously-set-html',
     title: 'Unescaped HTML injection sink in React component',
     category: 'security',
@@ -81,12 +111,25 @@ const STATIC_RULES: StaticRule[] = [
     category: 'security',
     severity: 'high',
     confidence: 0.82,
-    extensions: ['.js', '.jsx', '.ts', '.tsx', '.html'],
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.html', '.vue', '.svelte'],
     pattern: /\.(?:innerHTML|outerHTML)\s*=\s*(?!['"]['"])/,
     description: 'Code assigns non-empty markup directly to innerHTML or outerHTML.',
     rootCause: 'Direct HTML DOM mutation skips escaping and executes inline scripts or event handlers.',
     potentialImpact: 'Potential DOM-based XSS if any interpolated value originates outside trusted constants.',
     suggestedFix: 'Use textContent, createElement/appendChild, or sanitize the HTML strictly prior to assignment.',
+  },
+  {
+    id: 'sec-unsafe-href',
+    title: 'javascript: URL used in anchor or navigation attribute',
+    category: 'security',
+    severity: 'high',
+    confidence: 0.9,
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.html', '.vue', '.svelte'],
+    pattern: /\b(?:href|src|action)\s*=\s*['"]\s*javascript:/i,
+    description: 'HTML or JSX attribute binds a javascript: protocol handler.',
+    rootCause: 'Executing inline script via href="javascript:..." creates XSS surfaces and breaks accessibility.',
+    potentialImpact: 'Cross-site scripting exposure and unexpected browser navigation behavior.',
+    suggestedFix: 'Use a semantic <button type="button" onClick={...}> instead of a javascript: URI.',
   },
   {
     id: 'sec-shell-exec',
@@ -107,12 +150,38 @@ const STATIC_RULES: StaticRule[] = [
     category: 'security',
     severity: 'critical',
     confidence: 0.85,
-    extensions: ['.js', '.jsx', '.ts', '.tsx', '.py', '.go', '.rb', '.java', '.env', '.yaml', '.yml', '.json'],
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.py', '.go', '.rb', '.java', '.php', '.env', '.yaml', '.yml', '.json', '.sh'],
     pattern: /\b(?:ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{25,}|sk-[A-Za-z0-9\-_]{20,}|hf_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)\b/,
     description: 'A token or private key matching a known credential format appears directly in source control (value redacted).',
     rootCause: 'Credentials were committed in plain text instead of injected from environment or secret management.',
     potentialImpact: 'Unauthorized account or API access if the repository is public or accessible to third parties.',
     suggestedFix: 'Revoke and rotate the credential immediately, remove it from git history, and read from environment variables.',
+  },
+  {
+    id: 'sec-tls-disabled',
+    title: 'TLS certificate verification disabled',
+    category: 'security',
+    severity: 'high',
+    confidence: 0.9,
+    extensions: ['.js', '.ts', '.mjs', '.cjs', '.py', '.go', '.sh'],
+    pattern: /rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]?0['"]?|\bverify\s*=\s*False\b|InsecureSkipVerify\s*:\s*true/,
+    description: 'Code explicitly disables TLS certificate validation for outbound network requests.',
+    rootCause: 'Bypassing certificate checks accepts forged or self-signed certificates from attackers.',
+    potentialImpact: 'Man-in-the-middle interception and credential leakage on untrusted networks.',
+    suggestedFix: 'Keep TLS verification enabled and configure a trusted CA bundle if internal certificates are required.',
+  },
+  {
+    id: 'sec-weak-crypto-hash',
+    title: 'Weak MD5 or SHA-1 hash algorithm used',
+    category: 'security',
+    severity: 'medium',
+    confidence: 0.76,
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.py', '.go', '.php'],
+    pattern: /(?:createHash\s*\(\s*['"](?:md5|sha1)['"]\)|hashlib\.(?:md5|sha1)\s*\(|\b(?:md5|sha1)\s*\()/i,
+    description: 'Code computes digests using MD5 or SHA-1, which have known collision weaknesses.',
+    rootCause: 'Legacy digest algorithms do not provide collision or password resistance.',
+    potentialImpact: 'Weakened integrity guarantees or password/token cracking if used in security contexts.',
+    suggestedFix: 'Use SHA-256 (crypto.createHash("sha256")) for checksums or Argon2/scrypt/bcrypt for credentials.',
   },
   {
     id: 'sec-cors-wildcard',
@@ -133,7 +202,7 @@ const STATIC_RULES: StaticRule[] = [
     category: 'database',
     severity: 'high',
     confidence: 0.74,
-    extensions: ['.js', '.ts', '.py', '.go'],
+    extensions: ['.js', '.ts', '.py', '.go', '.php'],
     pattern: /(?:SELECT|INSERT|UPDATE|DELETE)\s+[^;\n]*(?:\$\{|%\s*\(|\.format\()/i,
     description: 'SQL query appears to interpolate dynamic values directly into the query string.',
     rootCause: 'Building SQL statements via string interpolation mixes executable syntax with untrusted data.',
@@ -180,6 +249,32 @@ const STATIC_RULES: StaticRule[] = [
     suggestedFix: 'Catch specific exception classes (e.g., ValueError, OSError) or at minimum Exception with logging.',
   },
   {
+    id: 'bug-debugger-statement',
+    title: 'Leftover debugger statement in source code',
+    category: 'bug',
+    severity: 'low',
+    confidence: 0.94,
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'],
+    pattern: /^\s*debugger\s*;?\s*$/,
+    description: 'A runtime debugger breakpoint statement remains in committed source code.',
+    rootCause: 'Debugging statement was left behind before commit.',
+    potentialImpact: 'Pauses browser or Node.js execution whenever DevTools/inspector is open.',
+    suggestedFix: 'Remove the debugger statement.',
+  },
+  {
+    id: 'perf-sync-fs',
+    title: 'Synchronous filesystem I/O may block the event loop',
+    category: 'performance',
+    severity: 'medium',
+    confidence: 0.72,
+    extensions: ['.js', '.ts', '.mjs', '.cjs'],
+    pattern: /\b(?:readFileSync|writeFileSync|appendFileSync)\s*\(/,
+    description: 'Synchronous Node.js filesystem operations block the event loop while waiting on disk I/O.',
+    rootCause: 'Using blocking *Sync fs calls instead of async fs/promises.',
+    potentialImpact: 'Degrades request concurrency and responsiveness under load.',
+    suggestedFix: 'Switch to asynchronous fs/promises (readFile, writeFile) in runtime handlers.',
+  },
+  {
     id: 'cfg-docker-latest',
     title: 'Dockerfile uses unpinned :latest base image tag',
     category: 'config',
@@ -206,6 +301,19 @@ const STATIC_RULES: StaticRule[] = [
     suggestedFix: 'Add a dedicated non-root user and switch to it using USER before CMD/ENTRYPOINT.',
   },
   {
+    id: 'cfg-workflow-unpinned',
+    title: 'CI workflow action references mutable @main or @master branch',
+    category: 'config',
+    severity: 'medium',
+    confidence: 0.88,
+    extensions: ['.yml', '.yaml'],
+    pattern: /uses:\s*[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@(?:main|master)\b/,
+    description: 'GitHub Actions workflow pins an external action by branch name rather than tag or commit SHA.',
+    rootCause: 'Branch refs are mutable and can pull unverified upstream changes on future runs.',
+    potentialImpact: 'Supply-chain risk or unexpected CI failures when upstream branch updates.',
+    suggestedFix: 'Pin the action to a full commit SHA or an explicit immutable release tag.',
+  },
+  {
     id: 'fe-target-blank-opener',
     title: 'External link with target="_blank" missing rel="noopener noreferrer"',
     category: 'frontend',
@@ -217,6 +325,19 @@ const STATIC_RULES: StaticRule[] = [
     rootCause: 'Explicit rel attribute was omitted on an external anchor tag.',
     potentialImpact: 'Legacy browsers allow reverse tabnabbing via window.opener and leak referrer metadata.',
     suggestedFix: 'Add rel="noopener noreferrer" to links that use target="_blank".',
+  },
+  {
+    id: 'fe-missing-img-alt',
+    title: 'Image element missing alt attribute for accessibility',
+    category: 'frontend',
+    severity: 'low',
+    confidence: 0.82,
+    extensions: ['.jsx', '.tsx', '.html', '.vue', '.svelte'],
+    pattern: /<img\b(?![^>]*\balt\s*=)(?![^>]*\{\.\.\.)[^>]*>/i,
+    description: 'An <img> element is rendered without an alt attribute for screen readers and fallback text.',
+    rootCause: 'Accessible alternative text was omitted on the image tag.',
+    potentialImpact: 'Screen-reader users receive no context and accessibility checks fail.',
+    suggestedFix: 'Add descriptive alt="..." text (or alt="" for purely decorative images).',
   },
 ];
 
@@ -247,6 +368,7 @@ export function scanFileContent(filePath: string, content: string): ScannedFindi
   const findings: ScannedFindingDraft[] = [];
   const lines = content.split(/\r?\n/);
   const lowerBase = (filePath.split('/').pop() || '').toLowerCase();
+  const lowerPath = filePath.toLowerCase();
 
   // Whole-file Dockerfile non-root USER check
   if (lowerBase === 'dockerfile' || lowerBase.startsWith('dockerfile.')) {
@@ -275,6 +397,7 @@ export function scanFileContent(filePath: string, content: string): ScannedFindi
 
   for (const rule of STATIC_RULES) {
     if (rule.id === 'cfg-docker-root') continue;
+    if (rule.id === 'cfg-workflow-unpinned' && !lowerPath.includes('.github/workflows/')) continue;
     if (!fileMatchesExtensions(filePath, rule.extensions)) continue;
 
     let matchesInFile = 0;
@@ -393,6 +516,137 @@ export function scanRepoHygiene(paths: string[]): ScannedFindingDraft[] {
   }
 
   return findings;
+}
+
+/**
+ * Classifies a repository file path into a high-level engineering section.
+ */
+export function classifyFileSection(filePath: string): RepoSectionName {
+  const lower = filePath.toLowerCase();
+  const base = lower.split('/').pop() || lower;
+
+  if (
+    /(?:^|\/)(?:__tests__|tests?|spec)(?:\/|$)|\.(?:test|spec)\.[jt]sx?$|test_.*\.py$|_test\.go$/i.test(lower)
+  ) {
+    return 'Tests & Quality';
+  }
+  if (lower.includes('auth') || lower.includes('security') || lower.includes('oauth') || lower.includes('crypto')) {
+    return 'Security & Auth';
+  }
+  if (
+    lower.endsWith('.prisma') ||
+    lower.endsWith('.sql') ||
+    lower.includes('schema') ||
+    lower.includes('migration') ||
+    lower.includes('/db/') ||
+    lower.startsWith('db/') ||
+    lower.includes('models/')
+  ) {
+    return 'Database & Models';
+  }
+  if (
+    base === 'package.json' ||
+    base === 'requirements.txt' ||
+    base === 'pyproject.toml' ||
+    base === 'go.mod' ||
+    base === 'cargo.toml' ||
+    base === 'pom.xml' ||
+    base === 'gemfile'
+  ) {
+    return 'Dependencies';
+  }
+  if (
+    base === 'dockerfile' ||
+    base.startsWith('dockerfile.') ||
+    lower.startsWith('.github/') ||
+    /\.(?:yml|yaml|toml|env\.example)$/i.test(base) ||
+    base.includes('config.') ||
+    base === 'tsconfig.json'
+  ) {
+    return 'Config & CI/CD';
+  }
+  if (
+    base.startsWith('readme') ||
+    base.startsWith('license') ||
+    lower.endsWith('.md') ||
+    lower.startsWith('docs/')
+  ) {
+    return 'Documentation';
+  }
+  if (
+    lower.includes('/api/') ||
+    lower.startsWith('api/') ||
+    lower.includes('server') ||
+    lower.includes('route.') ||
+    lower.includes('controller') ||
+    lower.includes('middleware') ||
+    lower.endsWith('.py') ||
+    lower.endsWith('.go')
+  ) {
+    return 'Backend & API';
+  }
+  return 'Frontend & UI';
+}
+
+function mapFindingCategoryToSection(finding: ScannedFindingDraft): RepoSectionName {
+  if (finding.category === 'security') return 'Security & Auth';
+  if (finding.category === 'dependency') return 'Dependencies';
+  if (finding.category === 'database') return 'Database & Models';
+  if (finding.category === 'api') return 'Backend & API';
+  if (finding.category === 'config') return 'Config & CI/CD';
+  if (finding.category === 'testing') return 'Tests & Quality';
+  if (finding.category === 'documentation') return 'Documentation';
+  if (finding.category === 'frontend') return 'Frontend & UI';
+  return classifyFileSection(finding.filePath);
+}
+
+/**
+ * Builds an across-every-section coverage and problem count summary.
+ */
+export function summarizeRepoSections(
+  allPaths: string[],
+  checkedPaths: string[],
+  findings: ScannedFindingDraft[]
+): RepoSectionSummary[] {
+  const ordered: RepoSectionName[] = [
+    'Security & Auth',
+    'Backend & API',
+    'Frontend & UI',
+    'Database & Models',
+    'Dependencies',
+    'Config & CI/CD',
+    'Tests & Quality',
+    'Documentation',
+  ];
+
+  const totalMap = new Map<RepoSectionName, number>();
+  const checkedMap = new Map<RepoSectionName, number>();
+  const issuesMap = new Map<RepoSectionName, number>();
+  for (const sec of ordered) {
+    totalMap.set(sec, 0);
+    checkedMap.set(sec, 0);
+    issuesMap.set(sec, 0);
+  }
+
+  for (const p of allPaths) {
+    const sec = classifyFileSection(p);
+    totalMap.set(sec, (totalMap.get(sec) || 0) + 1);
+  }
+  for (const p of checkedPaths) {
+    const sec = classifyFileSection(p);
+    checkedMap.set(sec, (checkedMap.get(sec) || 0) + 1);
+  }
+  for (const f of findings) {
+    const sec = mapFindingCategoryToSection(f);
+    issuesMap.set(sec, (issuesMap.get(sec) || 0) + 1);
+  }
+
+  return ordered.map((section) => ({
+    section,
+    filesTotal: totalMap.get(section) || 0,
+    filesChecked: checkedMap.get(section) || 0,
+    issuesCount: issuesMap.get(section) || 0,
+  }));
 }
 
 /**

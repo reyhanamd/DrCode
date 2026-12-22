@@ -1,76 +1,120 @@
 @import "tailwindcss";
-
-@theme inline {
-  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-}
+@import "tw-animate-css";
 
 :root {
   --canvas: #eef0fb;
-  --canvas-soft: #f5f6ff;
   --surface: #ffffff;
-  --surface-subtle: #f4f5fc;
-  --sidebar-bg: #14122d;
-  --sidebar-bg-deep: #0e0d22;
+  --surface-soft: #f5f6ff;
   --ink: #17153b;
   --ink-muted: #565878;
   --ink-subtle: #8386a6;
   --line: #e4e6f6;
-  --line-strong: #d3d6ef;
   --accent: #6338f5;
   --accent-indigo: #4f46e5;
-  --accent-hover: #5228e0;
 }
 
-html {
-  background-color: var(--canvas);
-  color: var(--ink);
-  font-family: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+@layer base {
+  html {
+    background-color: #eef0fb;
+  }
 
-body {
-  background: linear-gradient(135deg, #f3f4ff 0%, #ebeeff 45%, #f3f0ff 78%, #edf1ff 100%);
-  color: var(--ink);
-  overflow-x: hidden;
-  min-height: 100vh;
+  html,
+  body {
+    color: var(--ink);
+    font-family: var(--font-plus-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  body {
+    background: linear-gradient(
+      135deg,
+      #f3f4ff 0%,
+      #ebeeff 45%,
+      #f3f0ff 78%,
+      #edf1ff 100%
+    );
+    min-height: 100vh;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background-color: rgba(99, 56, 245, 0.16);
+    color: #17153b;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Soft glass card matching DrCode lavender environment */
 .dc-card {
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid rgba(226, 229, 248, 0.95);
-  box-shadow: 0 6px 24px -10px rgba(72, 62, 150, 0.14), 0 1px 3px rgba(72, 62, 150, 0.05);
+  box-shadow: 0 10px 30px -14px rgba(34, 30, 92, 0.12);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .dc-sidebar-bg {
-  background: linear-gradient(180deg, #171439 0%, #13112d 52%, #0e0d23 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(25, 22, 60, 0.8) 0%,
+    rgba(19, 17, 46, 0.86) 52%,
+    rgba(13, 12, 33, 0.92) 100%
+  );
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .dc-nav-active {
-  background: linear-gradient(90deg, #6242cf 0%, #4d30ab 70%, rgba(77, 48, 171, 0.42) 100%);
-  box-shadow: 0 6px 18px -6px rgba(108, 72, 232, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: linear-gradient(90deg, rgba(108, 46, 245, 0.92) 0%, rgba(79, 70, 229, 0.88) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 20px -10px rgba(99, 56, 245, 0.65);
 }
 
 .dc-btn-primary {
   background: linear-gradient(90deg, #6c2ef5 0%, #4f46e5 100%);
-  box-shadow: 0 8px 20px -6px rgba(99, 56, 245, 0.55);
+  box-shadow: 0 10px 22px -12px rgba(79, 70, 229, 0.72);
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
 }
 
-.dc-btn-primary:hover {
-  background: linear-gradient(90deg, #5c20e6 0%, #4338ca 100%);
+.dc-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  box-shadow: 0 12px 24px -10px rgba(79, 70, 229, 0.8);
 }
 
-/* Clean minimal scrollbars */
+.dc-btn-primary:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.dc-hero-mask {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.32) 28%,
+    rgba(0, 0, 0, 0.88) 64%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.32) 28%,
+    rgba(0, 0, 0, 0.88) 64%,
+    rgba(0, 0, 0, 1) 100%
+  );
+}
+
+/* Subtle custom scrollbars matching the lavender studio theme */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -79,63 +123,96 @@ body {
 
 ::-webkit-scrollbar-thumb {
   background: #c8cbe6;
-  border-radius: 999px;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a4a8d0;
+  background: #a5aad3;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
-/* Minimal prose styling for AI investigation markdown */
+/* Markdown prose inside code explanation & PR preview surfaces */
 .drcode-prose {
-  font-size: 0.9375rem;
+  color: #26284a;
+  font-size: 0.9rem;
   line-height: 1.65;
-  color: #252647;
 }
+
+.drcode-prose h1,
+.drcode-prose h2,
+.drcode-prose h3 {
+  color: #17153b;
+  font-weight: 700;
+  margin-top: 1em;
+  margin-bottom: 0.45em;
+}
+
+.drcode-prose h1 {
+  font-size: 1.15rem;
+}
+
+.drcode-prose h2 {
+  font-size: 1.02rem;
+}
+
+.drcode-prose h3 {
+  font-size: 0.94rem;
+}
+
 .drcode-prose p {
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.65em;
 }
-.drcode-prose p:last-child {
-  margin-bottom: 0;
-}
+
 .drcode-prose ul,
 .drcode-prose ol {
-  margin: 0.5rem 0 0.75rem 1.25rem;
+  margin: 0.5em 0 0.75em 1.25em;
+}
+
+.drcode-prose ul {
   list-style-type: disc;
 }
+
 .drcode-prose ol {
   list-style-type: decimal;
 }
+
 .drcode-prose li {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.25em;
 }
+
 .drcode-prose code {
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 0.85em;
-  background-color: #eef0fb;
-  padding: 0.1rem 0.35rem;
-  border-radius: 4px;
-  color: #322c6a;
+  font-size: 0.82em;
+  background: #eceffa;
+  color: #3730a3;
+  padding: 0.12em 0.38em;
+  border-radius: 0.35rem;
 }
+
 .drcode-prose pre {
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 0.8125rem;
-  line-height: 1.55;
-  background-color: #f6f7ff;
-  border: 1px solid #e2e5f8;
-  border-radius: 8px;
-  padding: 0.875rem 1rem;
+  background: #17153b;
+  color: #eef0ff;
+  padding: 0.9rem 1rem;
+  border-radius: 0.75rem;
   overflow-x: auto;
-  margin: 0.75rem 0;
+  margin: 0.75em 0;
 }
+
 .drcode-prose pre code {
   background: transparent;
+  color: inherit;
   padding: 0;
 }
-.drcode-prose h3,
-.drcode-prose h4 {
-  font-weight: 600;
+
+.drcode-prose a {
+  color: #4f46e5;
+  text-decoration: underline;
+}
+
+.drcode-prose strong {
   color: #17153b;
-  margin-top: 1rem;
-  margin-bottom: 0.375rem;
+  font-weight: 600;
 }

@@ -20,7 +20,7 @@ import type { RepairRecord } from '@/lib/types';
 function RepairsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user } = useApp();
+  const { user, repositories } = useApp();
 
   const [repairs, setRepairs] = useState<RepairRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('selected'));
@@ -78,32 +78,38 @@ function RepairsContent() {
     setBusy(true);
     setError(null);
     try {
-      const title = `Fix: ${active.findingTitle}`;
-      const body = [
-        '## Problem',
-        active.findingTitle,
-        '',
-        '## Proposed Change',
-        active.explanation,
-        '',
-        '## Files Changed',
-        `- \`${active.filePath}\` (+${active.additions} / -${active.deletions})`,
-        '',
-        active.riskAssessment ? `## Risk Assessment\n${active.riskAssessment}\n` : '',
-        `## Independent Review (${active.reviewerVerdict})`,
-        active.reviewerNotes || 'Reviewed prior to approval.',
-        '',
-        `Base commit: \`${active.baseCommitSha.slice(0, 7)}\``,
-      ]
-        .filter(Boolean)
-        .join('\n');
+      const repoRecord = repositories.find((r) => r.id === active.repoId);
+      const targetBranch = repoRecord?.defaultBranch || 'main';
+
+      // Ask AI to write the PR title, description, and branch name from the actual problem + diff
+      const aiRes = await fetch('/api/ai/pr-write', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          repoFullName: active.repoFullName,
+          filePath: active.filePath,
+          findingTitle: active.findingTitle,
+          explanation: active.explanation,
+          fixMethod: 'ai',
+          unifiedDiff: active.unifiedDiff,
+        }),
+      });
+      const aiData = await aiRes.json();
+      if (!aiRes.ok) {
+        setError(aiData.error || 'AI could not generate the pull request description.');
+        return;
+      }
+
+      const title: string = aiData.title;
+      const body: string = aiData.body;
+      const branchName: string = aiData.branchName || `drcode/fix-${active.id.slice(0, 8)}`;
 
       const hash = await computeContributionHash({
         repoFullName: active.repoFullName,
         contributionType: 'pull_request',
         title,
         body,
-        targetBranch: 'main',
+        targetBranch,
         baseCommitSha: active.baseCommitSha,
         filePath: active.filePath,
         proposedContent: active.proposedContent || '',
@@ -117,8 +123,8 @@ function RepairsContent() {
         contributionType: 'pull_request',
         title,
         body,
-        targetBranch: 'main',
-        branchName: `drcode/fix-${active.id.slice(0, 8)}`,
+        targetBranch,
+        branchName,
         baseCommitSha: active.baseCommitSha,
         payloadHash: hash,
         status: 'prepared',
@@ -127,7 +133,7 @@ function RepairsContent() {
         action: 'contribution.prepared',
         resourceType: 'contribution',
         resourceId: contribId,
-        summary: `Prepared PR draft for ${active.repoFullName} (${active.filePath})`,
+        summary: `AI prepared PR draft "${title}" for ${active.repoFullName}`,
       });
       router.push('/contributions');
     } catch (err) {

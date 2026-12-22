@@ -1,57 +1,71 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  SESSION_COOKIE_NAME,
-  getSessionEntry,
+  PRODUCTION_CALLBACK_URL,
+  encryptCredentialVault,
   isGitHubOAuthConfigured,
-  updateSessionUser,
 } from '@/lib/oauth';
-import { githubFetchJson } from '@/lib/github-api-server';
+import {
+  getCredentialSessionFromRequest,
+  getGitHubTokenFromRequest,
+  githubFetchJson,
+} from '@/lib/github-api-server';
 import type { GitHubUserInfo } from '@/lib/types';
 
-export async function GET(request: NextRequest) {
-  const configured = isGitHubOAuthConfigured();
-  const sessionId = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const entry = getSessionEntry(sessionId);
+export async function GET(req: NextRequest) {
+  const session = getCredentialSessionFromRequest(req);
+  const token = getGitHubTokenFromRequest(req);
+  const envToken = (process.env['GITHUB_TOKEN'] || '').trim();
+  const effectiveToken = token || envToken || null;
+  const oauthConfigured = isGitHubOAuthConfigured();
 
-  if (!entry || !sessionId) {
-    return NextResponse.json({
-      connected: false,
-      configured,
-      user: null,
-    });
+  let user: GitHubUserInfo | null = session?.githubUser || null;
+  if (!user && session?.githubLogin) {
+    user = {
+      login: session.githubLogin,
+      name: null,
+      avatarUrl: session.githubAvatar || '',
+      htmlUrl: `https://github.com/${session.githubLogin}`,
+      publicRepos: 0,
+      scopes: [],
+    };
   }
 
-  let user: GitHubUserInfo | null = entry.user ?? null;
-  if (!user) {
-    const userRes = await githubFetchJson<{
+  if (effectiveToken && !user) {
+    const viewerRes = await githubFetchJson<{
       login: string;
       name: string | null;
       avatar_url: string;
       html_url: string;
       public_repos: number;
-    }>('/user', entry.accessToken);
-    if (userRes.ok && userRes.data) {
+    }>('/user', effectiveToken);
+    if (viewerRes.ok && viewerRes.data?.login) {
       user = {
-        login: userRes.data.login,
-        name: userRes.data.name,
-        avatarUrl: userRes.data.avatar_url,
-        htmlUrl: userRes.data.html_url,
-        publicRepos: userRes.data.public_repos,
-        scopes: userRes.scopes || [],
+        login: viewerRes.data.login,
+        name: viewerRes.data.name,
+        avatarUrl: viewerRes.data.avatar_url,
+        htmlUrl: viewerRes.data.html_url,
+        publicRepos: viewerRes.data.public_repos,
+        scopes: viewerRes.scopes || [],
       };
-      updateSessionUser(sessionId, user);
-    } else if (userRes.status === 401) {
-      return NextResponse.json({
-        connected: false,
-        configured,
-        user: null,
-      });
     }
   }
 
+  const vaultToken = session?.githubToken
+    ? encryptCredentialVault({
+        githubToken: session.githubToken,
+        githubLogin: session.githubLogin || user?.login,
+        githubAvatar: session.githubAvatar || user?.avatarUrl,
+        githubUser: user || undefined,
+        authSource: session.authSource || 'pat',
+      })
+    : undefined;
+
   return NextResponse.json({
-    connected: true,
-    configured,
+    connected: Boolean(effectiveToken),
+    configured: oauthConfigured,
+    method: session?.authSource || (envToken ? 'env' : 'none'),
     user,
+    vaultToken,
+    productionCallbackUrl: PRODUCTION_CALLBACK_URL,
   });
 }

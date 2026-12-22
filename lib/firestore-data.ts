@@ -13,6 +13,8 @@ import {
   where,
   limit,
   serverTimestamp,
+  writeBatch,
+  type DocumentReference,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { handleFirestoreError, OperationType } from './firestore-errors';
@@ -20,13 +22,73 @@ import type {
   ActivityEvent,
   AiUsageRecord,
   ContributionRecord,
+  FindingCategory,
   FindingRecord,
+  FindingSeverity,
   ModelPreferenceRecord,
   RepairRecord,
   RepositoryRecord,
   ScanRecord,
   UserProfile,
 } from './types';
+
+export interface SectionSummary {
+  section: string;
+  filesTotal: number;
+  filesChecked: number;
+  issuesCount: number;
+}
+
+export interface PersistableFindingInput {
+  title: string;
+  category: string;
+  severity: string;
+  confidence?: number;
+  filePath: string;
+  lineStart: number;
+  lineEnd: number;
+  description: string;
+  codeSnippet?: string;
+  rootCause?: string;
+  evidence?: string;
+  reproductionSteps?: string;
+  potentialImpact?: string;
+  suggestedFix?: string;
+  scanner?: string;
+  ruleId?: string;
+}
+
+const VALID_CATEGORIES = new Set<FindingCategory>([
+  'security',
+  'bug',
+  'dependency',
+  'frontend',
+  'backend',
+  'api',
+  'database',
+  'performance',
+  'documentation',
+  'testing',
+  'config',
+]);
+
+const VALID_SEVERITIES = new Set<FindingSeverity>([
+  'critical',
+  'high',
+  'medium',
+  'low',
+  'informational',
+]);
+
+function normalizeCategory(raw: string): FindingCategory {
+  const lower = raw.toLowerCase() as FindingCategory;
+  return VALID_CATEGORIES.has(lower) ? lower : 'bug';
+}
+
+function normalizeSeverity(raw: string): FindingSeverity {
+  const lower = raw.toLowerCase() as FindingSeverity;
+  return VALID_SEVERITIES.has(lower) ? lower : 'medium';
+}
 
 function clip(value: string | undefined | null, max: number): string {
   if (!value) return '';
@@ -47,6 +109,43 @@ function sortByCreatedDesc<T extends { createdAt?: unknown }>(rows: T[]): T[] {
     const tb = toMillis(b.createdAt);
     return tb - ta;
   });
+}
+
+async function commitDeleteRefs(refs: DocumentReference[]): Promise<void> {
+  for (let i = 0; i < refs.length; i += 400) {
+    const chunk = refs.slice(i, i + 400);
+    const batch = writeBatch(db);
+    for (const ref of chunk) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+}
+
+export function encodeSectionLogs(sections: SectionSummary[], logs: string[]): string[] {
+  const sectionRows = (sections || [])
+    .slice(0, 12)
+    .map((s) => `SECTION|${clip(s.section, 60)}|${Math.max(0, s.filesTotal)}|${Math.max(0, s.filesChecked)}|${Math.max(0, s.issuesCount)}`);
+  const remainingSlots = Math.max(0, 50 - sectionRows.length);
+  const logRows = cleanArray(logs, remainingSlots, 280);
+  return [...sectionRows, ...logRows];
+}
+
+export function decodeSectionsFromScan(scan: ScanRecord | null | undefined): SectionSummary[] {
+  if (!scan?.logs || !Array.isArray(scan.logs)) return [];
+  const parsed: SectionSummary[] = [];
+  for (const row of scan.logs) {
+    if (typeof row !== 'string' || !row.startsWith('SECTION|')) continue;
+    const parts = row.split('|');
+    if (parts.length < 5) continue;
+    parsed.push({
+      section: parts[1],
+      filesTotal: Number(parts[2]) || 0,
+      filesChecked: Number(parts[3]) || 0,
+      issuesCount: Number(parts[4]) || 0,
+    });
+  }
+  return parsed;
 }
 
 export function toMillis(value: unknown): number {
@@ -128,6 +227,46 @@ export async function updateUserSettings(
   }
 }
 
+export async function updateUserGitHubVault(
+  uid: string,
+  vault: {
+    githubVaultToken: string;
+    githubTokenHint?: string | null;
+    githubLogin?: string | null;
+    githubMethod?: string | null;
+  }
+) {
+  const path = `users/${uid}`;
+  try {
+    const ref = doc(db, 'users', uid);
+    await updateDoc(ref, {
+      githubVaultToken: clip(vault.githubVaultToken, 2000),
+      githubTokenHint: clip(vault.githubTokenHint, 40),
+      githubLogin: clip(vault.githubLogin, 100),
+      githubMethod: clip(vault.githubMethod || 'pat', 20),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function clearUserGitHubVault(uid: string) {
+  const path = `users/${uid}`;
+  try {
+    const ref = doc(db, 'users', uid);
+    await updateDoc(ref, {
+      githubVaultToken: '',
+      githubTokenHint: '',
+      githubLogin: '',
+      githubMethod: 'none',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
 // Repositories
 export async function listRepositories(uid: string): Promise<RepositoryRecord[]> {
   try {
@@ -200,6 +339,29 @@ export async function updateRepository(
 export async function deleteRepository(repoId: string) {
   try {
     await deleteDoc(doc(db, 'repositories', repoId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `repositories/${repoId}`);
+  }
+}
+
+export async function deleteRepositoryCascade(uid: string, repoId: string): Promise<void> {
+  try {
+    const childCollections = ['contributions', 'repairs', 'findings', 'scans'] as const;
+    const refsToDelete: DocumentReference[] = [];
+    for (const colName of childCollections) {
+      const q = query(
+        collection(db, colName),
+        where('ownerId', '==', uid),
+        where('repoId', '==', repoId),
+        limit(500)
+      );
+      const snap = await getDocs(q);
+      for (const d of snap.docs) {
+        refsToDelete.push(doc(db, colName, d.id));
+      }
+    }
+    refsToDelete.push(doc(db, 'repositories', repoId));
+    await commitDeleteRefs(refsToDelete);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `repositories/${repoId}`);
   }
@@ -302,8 +464,8 @@ export async function createFinding(
       scanId: input.scanId,
       commitSha: clip(input.commitSha, 64),
       title: clip(input.title, 200),
-      category: input.category,
-      severity: input.severity,
+      category: normalizeCategory(input.category),
+      severity: normalizeSeverity(input.severity),
       confidence: Math.min(1, Math.max(0, Number(input.confidence) || 0.5)),
       status: input.status,
       filePath: clip(input.filePath, 400),
@@ -316,7 +478,7 @@ export async function createFinding(
       reproductionSteps: clip(input.reproductionSteps, 2000),
       potentialImpact: clip(input.potentialImpact, 1500),
       suggestedFix: clip(input.suggestedFix, 3000),
-      scanner: clip(input.scanner, 80),
+      scanner: clip(input.scanner || 'drcode-scanner', 80),
       ruleId: clip(input.ruleId, 120),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -346,10 +508,173 @@ export async function updateFinding(
   }
 }
 
+export async function deleteFindingCascade(uid: string, findingId: string): Promise<void> {
+  try {
+    const refsToDelete: DocumentReference[] = [];
+    for (const colName of ['repairs', 'contributions'] as const) {
+      const q = query(
+        collection(db, colName),
+        where('ownerId', '==', uid),
+        where('findingId', '==', findingId),
+        limit(200)
+      );
+      const snap = await getDocs(q);
+      for (const d of snap.docs) {
+        refsToDelete.push(doc(db, colName, d.id));
+      }
+    }
+    refsToDelete.push(doc(db, 'findings', findingId));
+    await commitDeleteRefs(refsToDelete);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `findings/${findingId}`);
+  }
+}
+
+export async function saveScanSnapshotToFirestore(
+  uid: string,
+  input: {
+    repoFullName: string;
+    branch: string;
+    commitSha: string;
+    totalFiles: number;
+    filesAnalyzed: number;
+    dependenciesChecked: number;
+    detectedTech: string[];
+    unsupportedComponents?: string[];
+    sections: SectionSummary[];
+    scannerSummary: string;
+    logs?: string[];
+    findings: PersistableFindingInput[];
+  }
+): Promise<{ repoId: string; scanId: string; savedFindings: FindingRecord[] }> {
+  try {
+    const [owner, name] = input.repoFullName.split('/');
+    const htmlUrl = `https://github.com/${input.repoFullName}`;
+    const existingRepos = await listRepositories(uid);
+    const matching = existingRepos.find(
+      (r) => r.fullName.toLowerCase() === input.repoFullName.toLowerCase()
+    );
+
+    const nowIso = new Date().toISOString();
+    let repoId = matching?.id || '';
+    if (matching) {
+      await updateRepository(matching.id, {
+        defaultBranch: input.branch,
+        commitSha: input.commitSha,
+        primaryLanguage: input.detectedTech[0] || matching.primaryLanguage || '',
+        languages: input.detectedTech.slice(0, 16),
+        fileCount: input.totalFiles,
+        lastScanAt: nowIso,
+      });
+    } else {
+      repoId = await createRepository(uid, {
+        owner: owner || 'unknown',
+        name: name || input.repoFullName,
+        fullName: input.repoFullName,
+        htmlUrl,
+        description: '',
+        defaultBranch: input.branch,
+        commitSha: input.commitSha,
+        primaryLanguage: input.detectedTech[0] || '',
+        languages: input.detectedTech.slice(0, 16),
+        stars: 0,
+        visibility: 'public',
+        fileCount: input.totalFiles,
+        lastScanAt: nowIso,
+      });
+    }
+
+    const cappedFindings = input.findings.slice(0, 120);
+    const scanId = await createScan(uid, {
+      repoId,
+      repoFullName: input.repoFullName,
+      branch: input.branch,
+      commitSha: input.commitSha,
+      status: 'completed',
+      filesAnalyzed: input.filesAnalyzed,
+      totalFiles: input.totalFiles,
+      findingsCount: cappedFindings.length,
+      dependenciesChecked: input.dependenciesChecked,
+      detectedTech: input.detectedTech,
+      unsupportedComponents: input.unsupportedComponents || [],
+      scannerSummary: input.scannerSummary,
+      logs: encodeSectionLogs(input.sections, input.logs || []),
+    });
+
+    const oldFindings = await listFindings(uid, repoId);
+    const removableFindings = oldFindings.filter((f) => f.status !== 'submitted');
+    if (removableFindings.length > 0) {
+      await commitDeleteRefs(removableFindings.map((f) => doc(db, 'findings', f.id)));
+    }
+
+    const savedFindings: FindingRecord[] = [];
+    for (let i = 0; i < cappedFindings.length; i += 200) {
+      const chunk = cappedFindings.slice(i, i + 200);
+      const batch = writeBatch(db);
+      for (const f of chunk) {
+        const ref = doc(collection(db, 'findings'));
+        const recordData = {
+          ownerId: uid,
+          repoId,
+          repoFullName: clip(input.repoFullName, 240),
+          scanId,
+          commitSha: clip(input.commitSha, 64),
+          title: clip(f.title, 200),
+          category: normalizeCategory(f.category),
+          severity: normalizeSeverity(f.severity),
+          confidence: Math.min(1, Math.max(0, Number(f.confidence) || 0.8)),
+          status: 'detected' as const,
+          filePath: clip(f.filePath || '.', 400),
+          lineStart: Math.max(0, Math.round(f.lineStart || 0)),
+          lineEnd: Math.max(0, Math.round(f.lineEnd || 0)),
+          description: clip(f.description || f.title, 2000),
+          codeSnippet: clip(f.codeSnippet, 3000),
+          rootCause: clip(f.rootCause, 3000),
+          evidence: clip(f.evidence, 2000),
+          reproductionSteps: clip(f.reproductionSteps, 2000),
+          potentialImpact: clip(f.potentialImpact, 1500),
+          suggestedFix: clip(f.suggestedFix, 3000),
+          scanner: clip(f.scanner || 'drcode-strict-scanner', 80),
+          ruleId: clip(f.ruleId, 120),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        batch.set(ref, recordData);
+        savedFindings.push({
+          ...recordData,
+          id: ref.id,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      }
+      await batch.commit();
+    }
+
+    return { repoId, scanId, savedFindings };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'repositories');
+  }
+}
+
 // Repairs
 export async function listRepairs(uid: string): Promise<RepairRecord[]> {
   try {
-    const q = query(collection(db, 'repairs'), where('ownerId', '==', uid), limit(100));
+    const q = query(collection(db, 'repairs'), where('ownerId', '==', uid), limit(250));
+    const snap = await getDocs(q);
+    return sortByCreatedDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() } as RepairRecord)));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'repairs');
+  }
+}
+
+export async function listRepairsForFinding(uid: string, findingId: string): Promise<RepairRecord[]> {
+  try {
+    const q = query(
+      collection(db, 'repairs'),
+      where('ownerId', '==', uid),
+      where('findingId', '==', findingId),
+      limit(20)
+    );
     const snap = await getDocs(q);
     return sortByCreatedDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() } as RepairRecord)));
   } catch (err) {
@@ -399,10 +724,33 @@ export async function updateRepairStatus(repairId: string, status: RepairRecord[
   }
 }
 
+export async function deleteRepairRecord(repairId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'repairs', repairId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `repairs/${repairId}`);
+  }
+}
+
 // Contributions
 export async function listContributions(uid: string): Promise<ContributionRecord[]> {
   try {
-    const q = query(collection(db, 'contributions'), where('ownerId', '==', uid), limit(100));
+    const q = query(collection(db, 'contributions'), where('ownerId', '==', uid), limit(250));
+    const snap = await getDocs(q);
+    return sortByCreatedDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() } as ContributionRecord)));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'contributions');
+  }
+}
+
+export async function listContributionsForFinding(uid: string, findingId: string): Promise<ContributionRecord[]> {
+  try {
+    const q = query(
+      collection(db, 'contributions'),
+      where('ownerId', '==', uid),
+      where('findingId', '==', findingId),
+      limit(20)
+    );
     const snap = await getDocs(q);
     return sortByCreatedDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() } as ContributionRecord)));
   } catch (err) {
@@ -458,6 +806,14 @@ export async function updateContribution(
     await updateDoc(doc(db, 'contributions', contributionId), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `contributions/${contributionId}`);
+  }
+}
+
+export async function deleteContributionRecord(contributionId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'contributions', contributionId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `contributions/${contributionId}`);
   }
 }
 
@@ -564,13 +920,18 @@ export async function saveModelPreferences(
   }
 }
 
-// Utility to delete all user data (privacy/retention setting)
 export async function deleteAllUserCollectionDocs(uid: string, collectionName: string) {
   try {
-    const q = query(collection(db, collectionName), where('ownerId', '==', uid), limit(200));
-    const snap = await getDocs(q);
-    await Promise.all(snap.docs.map((d) => deleteDoc(doc(db, collectionName, d.id))));
-    return snap.size;
+    let totalDeleted = 0;
+    for (let round = 0; round < 20; round++) {
+      const q = query(collection(db, collectionName), where('ownerId', '==', uid), limit(200));
+      const snap = await getDocs(q);
+      if (snap.empty) break;
+      await commitDeleteRefs(snap.docs.map((d) => doc(db, collectionName, d.id)));
+      totalDeleted += snap.size;
+      if (snap.size < 200) break;
+    }
+    return totalDeleted;
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, collectionName);
   }

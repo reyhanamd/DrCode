@@ -1,31 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseGitHubUrl } from '@/lib/github-parse';
-import { getGitHubTokenFromRequest, fetchGitHubFileContent } from '@/lib/github-api-server';
+import { parseGitHubUrl, isSafeRepoPath } from '@/lib/github-parse';
+import { fetchGitHubFileContent, getGitHubTokenFromRequest } from '@/lib/github-api-server';
 
 export async function GET(req: NextRequest) {
   const repoParam = req.nextUrl.searchParams.get('repo') || '';
-  const pathParam = req.nextUrl.searchParams.get('path') || '';
-  const refParam = req.nextUrl.searchParams.get('ref') || 'HEAD';
+  const filePath = req.nextUrl.searchParams.get('path') || '';
+  const refParam = req.nextUrl.searchParams.get('ref') || req.nextUrl.searchParams.get('branch') || 'HEAD';
 
   const parsed = parseGitHubUrl(repoParam);
-  if (!parsed) {
-    return NextResponse.json({ error: 'Invalid repository identifier.' }, { status: 400 });
+  if (!parsed || !filePath) {
+    return NextResponse.json({ error: 'Missing repository or file path.' }, { status: 400 });
   }
-  if (!pathParam) {
-    return NextResponse.json({ error: 'File path is required.' }, { status: 400 });
+  if (!isSafeRepoPath(filePath)) {
+    return NextResponse.json({ error: 'Invalid file path.' }, { status: 400 });
   }
 
   const token = getGitHubTokenFromRequest(req);
-  const result = await fetchGitHubFileContent(parsed.owner, parsed.repo, pathParam, refParam, token);
-  if (!result.ok) {
-    return NextResponse.json({ error: result.error || 'Could not fetch file.' }, { status: result.status || 400 });
+  const res = await fetchGitHubFileContent(parsed.owner, parsed.repo, filePath, refParam, token);
+  if (!res.ok || typeof res.content !== 'string') {
+    return NextResponse.json(
+      { error: res.error || 'Unable to fetch file content.' },
+      { status: res.status || 404 }
+    );
   }
 
   return NextResponse.json({
-    path: pathParam,
+    repoFullName: parsed.fullName,
+    path: filePath,
     ref: refParam,
-    sha: result.sha,
-    size: result.size,
-    content: result.content,
+    sha: res.sha || '',
+    size: res.size || Buffer.byteLength(res.content, 'utf8'),
+    content: res.content,
   });
 }

@@ -60,6 +60,11 @@ export function parseGitHubUrl(raw: string): ParsedGitHubRepo | null {
   };
 }
 
+export function parseRepoSlug(raw: string): { owner: string; repo: string } | null {
+  const parsed = parseGitHubUrl(raw);
+  return parsed ? { owner: parsed.owner, repo: parsed.repo } : null;
+}
+
 /**
  * Validates a repository-relative file path to prevent traversal attacks.
  */
@@ -69,6 +74,10 @@ export function isSafeRepoPath(filePath: string): boolean {
   if (filePath.includes('\0') || filePath.includes('\\')) return false;
   const segments = filePath.split('/');
   return segments.every((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+}
+
+export function isAuditableSourcePath(filePath: string): boolean {
+  return isSafeRepoPath(filePath);
 }
 
 /**
@@ -147,25 +156,7 @@ export function detectTechAndUnsupported(paths: string[]): {
   if (hasExt('.html')) tech.add('HTML');
   if (hasExt('.css')) tech.add('CSS');
   if (hasExt('.md')) tech.add('Markdown Docs');
-  if (hasExt('.swift') || hasExt('.kt') || hasName('androidmanifest.xml')) {
-    tech.add('Mobile App');
-    unsupported.add('Native mobile builds (iOS/Android) require external device runners');
-  }
-  if (hasName('terraform.tf') || hasExt('.tf') || hasExt('.helm')) {
-    tech.add('Infrastructure as Code');
-    unsupported.add('Terraform/Helm cloud execution is static-only in browser mode');
-  }
-  if (hasName('docker-compose.yml') || hasName('docker-compose.yaml')) {
-    unsupported.add('Multi-container Docker Compose execution requires an external sandbox runner');
-  }
-  if (hasExt('.py') && (hasName('requirements.txt') || hasName('pyproject.toml'))) {
-    unsupported.add('Python runtime execution requires an isolated server container');
-  }
-  if (hasName('go.mod') || hasName('cargo.toml')) {
-    unsupported.add('Compiled backend binary execution (Go/Rust) requires an external sandbox runner');
-  }
 
-  // Detect preview support accurately (zero fake server previews!)
   const indexHtml =
     paths.find((p) => p.toLowerCase() === 'index.html') ||
     paths.find((p) => p.toLowerCase() === 'public/index.html') ||
@@ -174,7 +165,6 @@ export function detectTechAndUnsupported(paths: string[]): {
   const hasPackageJson = lower.has('package.json');
   const hasNextConfig =
     lower.has('next.config.ts') || lower.has('next.config.js') || lower.has('next.config.mjs');
-  const hasDockerfile = lower.has('dockerfile');
 
   if (indexHtml && !hasPackageJson && !hasName('requirements.txt') && !hasName('go.mod')) {
     return {
@@ -200,7 +190,7 @@ export function detectTechAndUnsupported(paths: string[]): {
         mode: 'unsupported',
         entryFile: indexHtml ?? null,
         reason:
-          'Full-stack Next.js applications require a server-side Node.js build container to execute SSR, API routes, and module bundling. Configure SANDBOX_RUNNER_URL for live container previews.',
+          'Full-stack Next.js applications require a server-side Node.js build container to execute SSR, API routes, and module bundling.',
         detectedRuntime: 'Node.js / Next.js',
         suggestedCommand: 'npm install && npm run dev',
       },
@@ -216,26 +206,10 @@ export function detectTechAndUnsupported(paths: string[]): {
         mode: indexHtml ? 'static-html' : 'unsupported',
         entryFile: indexHtml ?? null,
         reason: indexHtml
-          ? 'Rendered raw HTML entry snapshot inside a sandboxed iframe; bundler-dependent scripts (npm/Vite/Webpack) require an external container runner.'
-          : 'Node.js package requires an isolated build container to install dependencies and serve runtime output.',
+          ? 'Rendered raw HTML entry snapshot inside a sandboxed iframe.'
+          : 'Node.js package requires an isolated build container.',
         detectedRuntime: 'Node.js / npm',
         suggestedCommand: 'npm install && npm run dev',
-      },
-    };
-  }
-
-  if (hasDockerfile || hasName('requirements.txt') || hasName('go.mod') || hasName('cargo.toml')) {
-    return {
-      detectedTech: Array.from(tech),
-      unsupportedComponents: Array.from(unsupported),
-      previewSupport: {
-        supported: false,
-        mode: 'unsupported',
-        entryFile: null,
-        reason:
-          'This repository requires a backend container runtime (Python, Go, Rust, or Docker) that cannot execute directly inside a browser sandbox. Static analysis and AI repair remain fully available.',
-        detectedRuntime: Array.from(tech)[0] || 'Server Runtime',
-        suggestedCommand: hasDockerfile ? 'docker build -t app . && docker run -p 3000:3000 app' : 'See repository README',
       },
     };
   }
@@ -254,4 +228,8 @@ export function detectTechAndUnsupported(paths: string[]): {
       suggestedCommand: 'Inspect source files in Code Workspace',
     },
   };
+}
+
+export function auditRepositoryFiles() {
+  return [];
 }

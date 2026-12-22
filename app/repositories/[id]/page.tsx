@@ -17,6 +17,7 @@ import {
   updateRepository,
   updateScan,
 } from '@/lib/firestore-data';
+import { getVaultHeaders } from '@/lib/github-vault-client';
 import type { FindingRecord, RepoTreeItem, RepositoryRecord, ScanRecord } from '@/lib/types';
 
 export default function RepositoryDetailPage() {
@@ -69,6 +70,7 @@ export default function RepositoryDetailPage() {
         const [ghRes, scanRows, findingRows] = await Promise.all([
           fetch(`/api/github/repo?url=${encodeURIComponent(record.htmlUrl)}&branch=${encodeURIComponent(branch)}`, {
             credentials: 'include',
+            headers: getVaultHeaders(),
           }),
           listScans(user.uid, record.id),
           listFindings(user.uid, record.id),
@@ -117,6 +119,7 @@ export default function RepositoryDetailPage() {
         const [ghRes, scanRows, findingRows] = await Promise.all([
           fetch(`/api/github/repo?url=${encodeURIComponent(record.htmlUrl)}&branch=${encodeURIComponent(branch)}`, {
             credentials: 'include',
+            headers: getVaultHeaders(),
           }),
           listScans(uid, record.id),
           listFindings(uid, record.id),
@@ -178,11 +181,11 @@ export default function RepositoryDetailPage() {
       const res = await fetch('/api/scan/run', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getVaultHeaders() },
         body: JSON.stringify({
           repoUrl: repo.htmlUrl,
           branch: selectedBranch || repo.defaultBranch,
-          maxFiles: 24,
+          maxFiles: 120,
           enableOsvScan: true,
           enableDocCheck: true,
         }),

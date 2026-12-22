@@ -9,6 +9,7 @@ import { DiffViewer } from '@/components/common/diff-viewer';
 import { useApp } from '@/components/providers/app-providers';
 import { computeUnifiedDiff } from '@/lib/diff';
 import { parseGitHubUrl } from '@/lib/github-parse';
+import { getVaultHeaders } from '@/lib/github-vault-client';
 import type { RepoTreeItem } from '@/lib/types';
 
 function WorkspaceContent() {
@@ -73,6 +74,7 @@ function WorkspaceContent() {
     const branchQuery = repoDefaultBranch ? `&branch=${encodeURIComponent(repoDefaultBranch)}` : '';
     fetch(`/api/github/repo?url=${encodeURIComponent(repoHtmlUrl)}${branchQuery}`, {
       credentials: 'include',
+      headers: getVaultHeaders(),
     })
       .then((r) => r.json())
       .then((d) => {
@@ -111,7 +113,7 @@ function WorkspaceContent() {
     let active = true;
     fetch(
       `/api/github/file?repo=${encodeURIComponent(repoHtmlUrl)}&path=${encodeURIComponent(activeFile)}&ref=${encodeURIComponent(repoCommitSha || repoDefaultBranch)}`,
-      { credentials: 'include' }
+      { credentials: 'include', headers: getVaultHeaders() }
     )
       .then(async (r) => {
         const d = await r.json();

@@ -54,7 +54,7 @@ service cloud.firestore {
 
     function isValidUserProfile(data) {
       return data.keys().hasAll(['ownerId', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['ownerId', 'email', 'displayName', 'photoURL', 'defaultBranch', 'maxFilesPerScan', 'enableOsvScan', 'enableDocCheck', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'displayName', 'photoURL', 'defaultBranch', 'maxFilesPerScan', 'enableOsvScan', 'enableDocCheck', 'githubVaultToken', 'githubTokenHint', 'githubLogin', 'githubMethod', 'createdAt', 'updatedAt']) &&
         isValidId(data.ownerId) &&
         data.ownerId == request.auth.uid &&
         data.email is string && data.email.size() <= 200 &&
@@ -64,6 +64,10 @@ service cloud.firestore {
         optNumber(data, 'maxFilesPerScan') &&
         optBool(data, 'enableOsvScan') &&
         optBool(data, 'enableDocCheck') &&
+        optString(data, 'githubVaultToken', 2000) &&
+        optString(data, 'githubTokenHint', 40) &&
+        optString(data, 'githubLogin', 100) &&
+        optString(data, 'githubMethod', 20) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -246,7 +250,7 @@ service cloud.firestore {
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'defaultBranch', 'maxFilesPerScan', 'enableOsvScan', 'enableDocCheck', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'defaultBranch', 'maxFilesPerScan', 'enableOsvScan', 'enableDocCheck', 'githubVaultToken', 'githubTokenHint', 'githubLogin', 'githubMethod', 'updatedAt']);
       allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
     }
 

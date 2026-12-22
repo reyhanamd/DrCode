@@ -1,176 +1,215 @@
 'use client';
 
-import React, { useCallback, useState, useSyncExternalStore } from 'react';
+import React, { useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Github,
+  Globe,
+  KeyRound,
+  Unplug,
+} from 'lucide-react';
 import { WorkspaceShell } from '@/components/shell/workspace-shell';
 import { ConnectGitHubButton } from '@/components/github/connect-github-button';
+import { ConfirmDeleteModal } from '@/components/common/confirm-delete-modal';
 import { useApp } from '@/components/providers/app-providers';
 
-const emptySubscribe = () => () => {};
+const PRODUCTION_DOMAIN = 'https://drcode03.vercel.app';
+const PRODUCTION_CALLBACK_URL = `${PRODUCTION_DOMAIN}/auth/callback`;
 
 export default function IntegrationsPage() {
   const {
-    user,
     githubConnected,
     githubOAuthConfigured,
     githubUser,
     refreshGitHubStatus,
     disconnectGitHub,
   } = useApp();
-  const [notice, setNotice] = useState<string | null>(null);
-  const callbackUrl = useSyncExternalStore(
-    emptySubscribe,
-    () => `${window.location.origin}/auth/callback`,
-    () => ''
-  );
 
-  const handleConnected = useCallback(async () => {
-    await refreshGitHubStatus();
-    setNotice('GitHub account connected. You can now contribute issues and pull requests directly.');
-  }, [refreshGitHubStatus]);
+  const [copiedCallback, setCopiedCallback] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
 
-  const handleDisconnect = async () => {
-    await disconnectGitHub();
-    setNotice('GitHub account disconnected.');
+  const handleCopyCallback = async () => {
+    try {
+      await navigator.clipboard.writeText(PRODUCTION_CALLBACK_URL);
+      setCopiedCallback(true);
+      setTimeout(() => setCopiedCallback(false), 1800);
+    } catch {
+      // clipboard unavailable
+    }
   };
 
-  const services = [
-    {
-      name: 'Public GitHub Browsing & Scanning',
-      status: 'Active',
-      detail: 'Inspect any public repository, browse files, preview static HTML apps, run static/OSV.dev scans, and generate AI analyses with zero login or token required.',
-    },
-    {
-      name: 'GitHub OAuth Contributions',
-      status: githubConnected
-        ? 'Connected'
-        : githubOAuthConfigured
-        ? 'Ready to connect'
-        : 'Needs OAuth credentials',
-      detail: 'Authorize once via GitHub OAuth to unlock your repositories, private repo access, and approval-gated issue and pull request submissions without handling manual tokens.',
-    },
-    {
-      name: 'Firebase Authentication & Firestore',
-      status: user ? 'Connected' : 'Sign in required',
-      detail: 'Persists repositories, scans, evidence findings, generated patches, and contribution drafts scoped to your user account.',
-    },
-    {
-      name: 'Gemini AI Analysis & Repair',
-      status: 'Server-managed',
-      detail: 'Executes root-cause investigation, patch generation, independent diff review, and code explanations on the server.',
-    },
-    {
-      name: 'OSV.dev Vulnerability Database',
-      status: 'Active',
-      detail: 'Queried live during repository scans to match pinned npm and PyPI packages against real security advisories.',
-    },
-    {
-      name: 'External Container Sandbox Runner',
-      status: 'Not configured',
-      detail: 'Static HTML repositories preview directly in a sandboxed iframe. Full-stack Node/Python/Docker previews require setting SANDBOX_RUNNER_URL.',
-    },
-  ];
+  const handleDisconnect = async () => {
+    setDisconnecting(true);
+    try {
+      await disconnectGitHub();
+      setConfirmDisconnectOpen(false);
+    } finally {
+      setDisconnecting(false);
+    }
+  };
 
   return (
-    <WorkspaceShell title="Integrations" breadcrumb="Configuration" requireAuth={false}>
-      {/* One-Click GitHub OAuth Connection */}
-      <section className="pb-10 border-b border-[#e6e8ec] max-w-2xl">
-        <div className="flex items-baseline justify-between gap-4 mb-2">
-          <h2 className="text-[19px] font-semibold text-[#111318]">GitHub Account Connection</h2>
-          <span
-            className={`text-[13px] font-medium ${
-              githubConnected ? 'text-[#15803d]' : 'text-[#5a6270]'
-            }`}
-          >
-            {githubConnected && githubUser
-              ? `Connected as @${githubUser.login}`
-              : 'Public browsing active'}
-          </span>
-        </div>
-        <p className="text-[14px] leading-relaxed text-[#5a6270] mb-5">
-          No token is needed to browse, scan, inspect code, or preview public repositories. Connect your GitHub account once to contribute approved issues and pull requests directly on repositories (and access your private repos). Your session stays securely on the server.
-        </p>
-
-        {notice && <p className="mb-4 text-[13.5px] text-[#15803d]">{notice}</p>}
-
-        {githubConnected && githubUser ? (
-          <div className="pt-4 border-t border-[#e6e8ec] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="text-[13.5px] text-[#444c58]">
-              <div>
-                <span className="font-medium text-[#111318]">
-                  {githubUser.name || githubUser.login}
-                </span>{' '}
-                · {githubUser.publicRepos} public repos
+    <WorkspaceShell title="Integrations" breadcrumb="DrCode Workspace">
+      <div className="max-w-3xl space-y-6">
+        {/* GitHub OAuth & Account Card */}
+        <section className="dc-card rounded-2xl p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-[#17153b] text-white flex items-center justify-center shrink-0">
+                <Github className="w-5 h-5" />
               </div>
-              <div className="text-[12.5px] text-[#7c8594] mt-0.5">
-                Authorized scopes:{' '}
-                {githubUser.scopes.length > 0 ? githubUser.scopes.join(', ') : 'repo, read:user'}
+              <div>
+                <h2 className="text-[17px] font-bold text-[#17153b]">
+                  GitHub Account Connection
+                </h2>
+                <p className="text-[13px] text-[#565878]">
+                  Required only when pushing commits, creating forks, and opening Pull Requests from Fix &amp; Push.
+                </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => void handleDisconnect()}
-              className="px-3.5 py-2 text-[13px] text-[#b91c1c] border border-[#fecaca] rounded-md hover:bg-[#fef2f2]"
-            >
-              Disconnect GitHub
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <ConnectGitHubButton onConnected={handleConnected} />
-            {!githubOAuthConfigured && (
-              <div className="pt-3 border-t border-[#e6e8ec] text-[13px] text-[#5a6270] space-y-1.5">
-                <p className="font-medium text-[#111318]">OAuth app setup required</p>
-                <p>
-                  Add <code className="font-mono text-[12px]">GITHUB_CLIENT_ID</code> and{' '}
-                  <code className="font-mono text-[12px]">GITHUB_CLIENT_SECRET</code> in{' '}
-                  <strong>Settings &gt; Secrets</strong>.
-                </p>
-                {callbackUrl && (
-                  <p>
-                    Callback URL:{' '}
-                    <code className="font-mono text-[12px] text-[#111318] break-all">
-                      {callbackUrl}
-                    </code>
-                  </p>
-                )}
-              </div>
+
+            {githubConnected ? (
+              <button
+                type="button"
+                disabled={disconnecting}
+                onClick={() => setConfirmDisconnectOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-200 bg-white text-[13px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 shrink-0"
+              >
+                <Unplug className="w-4 h-4" />
+                <span>{disconnecting ? 'Disconnecting...' : 'Disconnect GitHub'}</span>
+              </button>
+            ) : (
+              <ConnectGitHubButton onConnected={refreshGitHubStatus} />
             )}
           </div>
-        )}
-      </section>
 
-      {/* Platform Integrations Status */}
-      <section className="py-10">
-        <h2 className="text-[17px] font-semibold text-[#111318] pb-3 border-b border-[#e6e8ec]">
-          Connected services &amp; optional infrastructure
-        </h2>
-        <div className="divide-y divide-[#e6e8ec]">
-          {services.map((svc) => (
-            <div
-              key={svc.name}
-              className="py-5 flex flex-col md:flex-row md:items-start justify-between gap-2 md:gap-8"
-            >
-              <div className="max-w-xl">
-                <div className="text-[15px] font-medium text-[#111318]">{svc.name}</div>
-                <p className="text-[13.5px] text-[#5a6270] mt-1 leading-relaxed">{svc.detail}</p>
+          {githubConnected && githubUser ? (
+            <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                {githubUser.avatarUrl && (
+                  <Image
+                    src={githubUser.avatarUrl}
+                    alt={githubUser.login}
+                    width={40}
+                    height={40}
+                    className="rounded-full border border-emerald-200 shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[14px] font-bold text-emerald-950">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="truncate">
+                      Connected as @{githubUser.login}
+                      {githubUser.name ? ` (${githubUser.name})` : ''}
+                    </span>
+                  </div>
+                  <div className="text-[12px] text-emerald-800">
+                    Ready to fork, branch, commit fixes, and open Pull Requests automatically.
+                  </div>
+                </div>
               </div>
-              <div
-                className={`text-[13px] font-medium shrink-0 ${
-                  svc.status === 'Connected' ||
-                  svc.status === 'Active' ||
-                  svc.status === 'Server-managed'
-                    ? 'text-[#15803d]'
-                    : svc.status === 'Ready to connect'
-                    ? 'text-[#1d4ed8]'
-                    : 'text-[#7c8594]'
-                }`}
+              <a
+                href={githubUser.htmlUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-emerald-800 hover:underline shrink-0"
               >
-                {svc.status}
+                <span>Profile</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          ) : (
+            <div className="p-4 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-[13px] text-[#454768]">
+                {githubOAuthConfigured
+                  ? 'Connect with GitHub OAuth above, or add a Personal Access Token directly in Settings.'
+                  : 'Use a Personal Access Token in Settings to push PRs immediately, or configure GitHub OAuth using the callback URL below.'}
+              </div>
+              <Link
+                href="/settings"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#d7dbf2] text-[12.5px] font-semibold text-[#17153b] hover:border-[#6338f5] shrink-0"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[#6338f5]" />
+                <span>Add Token in Settings</span>
+              </Link>
+            </div>
+          )}
+        </section>
+
+        {/* Production Domain & OAuth Callback Configuration */}
+        <section className="dc-card rounded-2xl p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#eef0fb] border border-[#dce0f7] flex items-center justify-center shrink-0">
+              <Globe className="w-5 h-5 text-[#4f46e5]" />
+            </div>
+            <div>
+              <h2 className="text-[16px] font-bold text-[#17153b]">
+                Production Domain &amp; GitHub OAuth Callback
+              </h2>
+              <p className="text-[13px] text-[#565878] mt-0.5">
+                Configure this exact production URL in your GitHub OAuth App settings and Vercel deployment environment so authentication redirects to your live domain.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-1">
+            <div>
+              <div className="text-[12px] font-semibold text-[#565878] mb-1">
+                Production App Domain
+              </div>
+              <div className="px-3.5 py-2.5 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] font-mono text-[13px] text-[#17153b]">
+                {PRODUCTION_DOMAIN}
               </div>
             </div>
-          ))}
-        </div>
-      </section>
+
+            <div>
+              <div className="text-[12px] font-semibold text-[#565878] mb-1">
+                Authorization Callback URL
+              </div>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#f5f6ff] border border-[#dfe2f7] font-mono text-[13px] text-[#17153b] overflow-x-auto">
+                  {PRODUCTION_CALLBACK_URL}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyCallback()}
+                  className="h-10 px-3.5 rounded-xl bg-white border border-[#d7dbf2] hover:border-[#6338f5] text-[12.5px] font-semibold text-[#17153b] inline-flex items-center gap-1.5 shrink-0"
+                >
+                  {copiedCallback ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <ConfirmDeleteModal
+        open={confirmDisconnectOpen}
+        title="Disconnect GitHub account?"
+        description="This removes your saved GitHub token and connection from your account and database. You can reconnect anytime."
+        itemName={githubUser ? `@${githubUser.login}` : undefined}
+        confirmLabel="Yes, Disconnect"
+        busy={disconnecting}
+        onConfirm={handleDisconnect}
+        onCancel={() => setConfirmDisconnectOpen(false)}
+      />
     </WorkspaceShell>
   );
 }

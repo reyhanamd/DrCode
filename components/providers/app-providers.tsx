@@ -3,7 +3,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
-import { listRepositories, upsertUserProfile } from '@/lib/firestore-data';
+import {
+  clearUserGitHubVault,
+  getUserProfile,
+  listRepositories,
+  updateUserGitHubVault,
+  upsertUserProfile,
+} from '@/lib/firestore-data';
+import {
+  clearClientVaultToken,
+  getClientVaultToken,
+  getVaultHeaders,
+  setClientVaultToken,
+} from '@/lib/github-vault-client';
 import type { GitHubUserInfo, RepositoryRecord } from '@/lib/types';
 
 interface AppContextValue {
@@ -43,13 +55,29 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   const refreshGitHubStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/auth/status', { credentials: 'include', cache: 'no-store' });
+      const res = await fetch('/api/auth/status', {
+        credentials: 'include',
+        cache: 'no-store',
+        headers: getVaultHeaders(),
+      });
       if (!res.ok) return;
       const data = (await res.json()) as {
         connected?: boolean;
         configured?: boolean;
         user?: GitHubUserInfo | null;
+        vaultToken?: string;
       };
+      if (data.vaultToken) {
+        setClientVaultToken(data.vaultToken);
+        const currentUid = auth.currentUser?.uid;
+        if (currentUid) {
+          void updateUserGitHubVault(currentUid, {
+            githubVaultToken: data.vaultToken,
+            githubLogin: data.user?.login || '',
+            githubMethod: 'pat',
+          }).catch(() => {});
+        }
+      }
       setGithubConnected(Boolean(data.connected));
       setGithubOAuthConfigured(data.configured !== false);
       setGithubUser(data.user ?? null);
@@ -60,10 +88,17 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/auth/status', { credentials: 'include', cache: 'no-store' })
+    fetch('/api/auth/status', {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: getVaultHeaders(),
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return;
+        if (data.vaultToken) {
+          setClientVaultToken(data.vaultToken);
+        }
         setGithubConnected(Boolean(data.connected));
         setGithubOAuthConfigured(data.configured !== false);
         setGithubUser(data.user ?? null);
@@ -85,6 +120,19 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
             displayName: nextUser.displayName || nextUser.email?.split('@')[0] || 'Developer',
             photoURL: nextUser.photoURL || '',
           });
+          const profile = await getUserProfile(nextUser.uid);
+          const localVault = getClientVaultToken();
+          if (!localVault && profile?.githubVaultToken) {
+            setClientVaultToken(profile.githubVaultToken);
+            void refreshGitHubStatus();
+          } else if (localVault && !profile?.githubVaultToken) {
+            void updateUserGitHubVault(nextUser.uid, {
+              githubVaultToken: localVault,
+              githubLogin: profile?.githubLogin || '',
+              githubTokenHint: profile?.githubTokenHint || '',
+              githubMethod: profile?.githubMethod || 'pat',
+            }).catch(() => {});
+          }
         } catch (err) {
           console.error('Could not sync user profile:', err);
         }
@@ -94,7 +142,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       }
     });
     return unsubscribe;
-  }, []);
+  }, [refreshGitHubStatus]);
 
   const refreshRepositories = useCallback(async (): Promise<RepositoryRecord[]> => {
     const uid = auth.currentUser?.uid;
@@ -155,8 +203,18 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, []);
 
   const disconnectGitHub = useCallback(async () => {
+    const vaultHeaders = getVaultHeaders();
+    clearClientVaultToken();
+    const currentUid = auth.currentUser?.uid;
+    if (currentUid) {
+      await clearUserGitHubVault(currentUid).catch(() => {});
+    }
     try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: vaultHeaders,
+      });
     } catch {
       // ignore network failure during logout cleanup
     }
@@ -165,9 +223,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logOut = useCallback(async () => {
-    await disconnectGitHub();
+    // Keep the user's encrypted GitHub token and connection intact across logout/login
     await signOut(auth);
-  }, [disconnectGitHub]);
+  }, []);
 
   return (
     <AppContext.Provider
