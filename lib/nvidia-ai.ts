@@ -228,7 +228,7 @@ async function runSingleNvidiaRequest(params: {
 }): Promise<{ text: string; model: string }> {
   const modelKey = params.model.toLowerCase();
   const effectiveMaxTokens = Math.max(params.maxTokens, params.jsonMode ? 2400 : 1200);
-  const totalBudgetMs = Math.max(params.timeoutMs ?? 60000, 55000);
+  const totalBudgetMs = Math.max(params.timeoutMs ?? 60000, 20000);
   const stallTimeoutMs = 12000;
 
   const isNemotronReasoningModel = /nemotron/i.test(modelKey);

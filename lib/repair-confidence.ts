@@ -24,13 +24,18 @@ export interface RepairConfidenceResult {
  * plus independent maintainer code review. Only reaches 100 when every single gate
  * passes with zero new warnings, zero review blockers, and full deployment readiness.
  */
+const NON_ISSUE_SENTINEL_RE =
+  /^(?:none|n\/?a|nil|null|nothing|pass(?:ed)?|ok|approved|lgtm|no\s+(?:critical\s+|blocking\s+|major\s+|new\s+)?(?:issues?|bugs?|defects?|problems?|concerns?|regressions?|errors?)(?:\s+(?:found|detected|identified|present|remain(?:ing)?))?)[.!]*$/i;
+
 export function computeRepairConfidence(params: {
   validation: RepoValidationReport;
   reviewData: ConfidenceReviewInput | null;
   reviewRan?: boolean;
 }): RepairConfidenceResult {
   const { validation, reviewData, reviewRan = true } = params;
-  const criticalIssues = (reviewData?.criticalIssues || []).map((s) => s.trim()).filter(Boolean);
+  const criticalIssues = (reviewData?.criticalIssues || [])
+    .map((s) => s.trim())
+    .filter((s) => Boolean(s) && !NON_ISSUE_SENTINEL_RE.test(s));
   const normalizedVerdict = (reviewData?.verdict || '').trim().toLowerCase();
   const normalizedReadiness = (reviewData?.buildReadiness || '').trim().toLowerCase();
   const hasStructuredReview = Boolean(
@@ -46,34 +51,43 @@ export function computeRepairConfidence(params: {
     reviewCompleted && normalizedVerdict === 'approved' && criticalIssues.length === 0;
   const reviewSafe = reviewCompleted && normalizedReadiness === 'ready';
   const blockingReasons: string[] = [];
+  const seenReasons = new Set<string>();
+  const pushReason = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seenReasons.has(key)) return;
+    seenReasons.add(key);
+    blockingReasons.push(clean);
+  };
 
   if (!validation.syntaxPassed) {
-    blockingReasons.push('Syntax or AST compilation errors remain.');
+    pushReason('Syntax or AST compilation errors remain.');
   }
   if (!validation.variablesVerified) {
-    blockingReasons.push('Undeclared variable or scope errors remain.');
+    pushReason('Undeclared variable or scope errors remain.');
   }
   if (!validation.importsVerified) {
-    blockingReasons.push('Unresolved import paths, missing named exports, or missing dependencies remain.');
+    pushReason('Unresolved import paths, missing named exports, or missing dependencies remain.');
   }
   if (!validation.exportsPreserved) {
-    blockingReasons.push('Breaking export changes affect other repository files.');
+    pushReason('Breaking export changes affect other repository files.');
   }
   if (!validation.originalIssueResolved) {
-    blockingReasons.push('The original finding rule is still triggered.');
+    pushReason('The original finding rule is still triggered.');
   }
   if (validation.typeCheckRan && validation.typeCheckPassed === false) {
-    blockingReasons.push('Cross-file TypeScript build errors detected.');
+    pushReason('Cross-file TypeScript build errors detected.');
   }
   if (validation.deploymentReady === false) {
-    blockingReasons.push('Deployment or framework runtime checks failed.');
+    pushReason('Deployment or framework runtime checks failed.');
   }
 
   const securityRegressionErrors = validation.errors.filter(
     (e) => e.code === 'new_security_regression'
   );
   if (securityRegressionErrors.length > 0) {
-    blockingReasons.push(
+    pushReason(
       `New production-safety defect introduced: ${securityRegressionErrors
         .slice(0, 2)
         .map((e) => e.message)
@@ -82,23 +96,21 @@ export function computeRepairConfidence(params: {
   }
 
   if (reviewRan && !hasStructuredReview) {
-    blockingReasons.push(
+    pushReason(
       'Independent maintainer review did not complete with a structured verdict — re-run verification or inspect the diff before merging.'
     );
   } else if (!reviewRan) {
-    blockingReasons.push(
-      'Independent maintainer review has not run for this patch yet.'
-    );
+    pushReason('Independent maintainer review has not run for this patch yet.');
   } else {
     if (!reviewApproved) {
-      blockingReasons.push(
+      pushReason(
         criticalIssues.length > 0
           ? `Maintainer review flagged: ${criticalIssues.slice(0, 2).join('; ')}`
           : 'Maintainer review requested further improvements.'
       );
     }
     if (!reviewSafe) {
-      blockingReasons.push(
+      pushReason(
         reviewData?.productionNotes?.trim() || 'Maintainer review flagged production risk.'
       );
     }
@@ -116,7 +128,7 @@ export function computeRepairConfidence(params: {
       w.code === 'module_mismatch'
   );
   if (significantWarnings.length > 0) {
-    blockingReasons.push(
+    pushReason(
       significantWarnings
         .slice(0, 2)
         .map((w) => w.message)

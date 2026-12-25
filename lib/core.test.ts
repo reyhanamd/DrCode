@@ -886,4 +886,43 @@ test('validateRepoConsistency catches newly introduced production-safety defects
   assert.equal(clientAsyncDefault.deploymentReady, false);
 });
 
+test('maintainer review ignores non-issue sentinel entries and deduplicates blocking reasons', () => {
+  const cleanValidation = validateRepoConsistency({
+    filePath: 'src/ok.ts',
+    originalContent: 'export const x = 1;\n',
+    proposedContent: 'export const x = 2;\n',
+    allRepoPaths: ['src/ok.ts'],
+  });
+
+  const approvedWithSentinels = computeRepairConfidence({
+    validation: cleanValidation,
+    reviewData: {
+      verdict: 'approved',
+      criticalIssues: ['None', 'No critical issues found.', 'N/A'],
+      buildReadiness: 'ready',
+      productionNotes: 'Safe to deploy.',
+    },
+    reviewRan: true,
+  });
+  assert.equal(approvedWithSentinels.score, 100);
+  assert.equal(approvedWithSentinels.status, 'ready');
+  assert.equal(approvedWithSentinels.reviewApproved, true);
+  assert.equal(approvedWithSentinels.blockingReasons.length, 0);
+
+  const dupReasons = computeRepairConfidence({
+    validation: cleanValidation,
+    reviewData: {
+      verdict: 'needs_fix',
+      criticalIssues: ['Restore typeof guard'],
+      buildReadiness: 'risk',
+      productionNotes: 'Maintainer review flagged: Restore typeof guard',
+    },
+    reviewRan: true,
+  });
+  assert.equal(dupReasons.score, 85);
+  assert.equal(dupReasons.status, 'caution');
+  assert.equal(dupReasons.blockingReasons.length, 1);
+});
+
+
 

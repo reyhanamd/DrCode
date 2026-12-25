@@ -4,6 +4,12 @@ import { parseGitHubUrl, isSafeRepoPath } from '@/lib/github-parse';
 import { getGitHubTokenFromRequest } from '@/lib/github-api-server';
 import { validateRepoConsistency } from '@/lib/code-validator';
 import { loadRepoValidationContext } from '@/lib/repo-context-server';
+import { computeUnifiedDiff } from '@/lib/diff';
+import { runMaintainerReview } from '@/lib/maintainer-review-server';
+import {
+  buildDetailedInstructions,
+  computeRepairConfidence,
+} from '@/lib/repair-confidence';
 
 const validateSchema = z.object({
   repoFullName: z.string().min(3).max(240),
@@ -14,6 +20,9 @@ const validateSchema = z.object({
   proposedContent: z.string().max(400000),
   findingRuleId: z.string().max(120).optional(),
   findingLineStart: z.number().int().min(0).max(1000000).optional(),
+  includeReview: z.boolean().optional(),
+  findingTitle: z.string().max(240).optional(),
+  findingDescription: z.string().max(4000).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -66,7 +75,104 @@ export async function POST(req: NextRequest) {
       findingLineStart: input.findingLineStart,
     });
 
-    return NextResponse.json({ validation });
+    if (!input.includeReview) {
+      return NextResponse.json({ validation });
+    }
+
+    const diff = computeUnifiedDiff(input.filePath, input.originalContent, input.proposedContent);
+    const scriptsSummary =
+      Object.entries(repoCtx.buildScripts)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(', ') || 'none detected';
+    const callersList = Object.keys(repoCtx.dependentFiles).slice(0, 8);
+    const testsList = Object.keys(repoCtx.testFiles).slice(0, 6);
+
+    const reviewData = validation.valid
+      ? await runMaintainerReview({
+          repoFullName: parsedRepo.fullName,
+          filePath: input.filePath,
+          findingTitle: input.findingTitle || `Update ${input.filePath}`,
+          findingDescription:
+            input.findingDescription || 'Verify the proposed patch is complete and safe to merge.',
+          moduleFormat: repoCtx.moduleFormat,
+          scriptsSummary,
+          callersList,
+          testsList,
+          unifiedDiff: diff.unifiedDiff,
+          proposedContent: input.proposedContent,
+          validation,
+        })
+      : null;
+
+    const confidence = computeRepairConfidence({
+      validation,
+      reviewData,
+      reviewRan: validation.valid,
+    });
+
+    const testChecklist =
+      reviewData?.testChecklist && reviewData.testChecklist.length > 0
+        ? reviewData.testChecklist.slice(0, 3)
+        : Object.keys(repoCtx.buildScripts)
+            .slice(0, 3)
+            .map((k) => (k === 'test' ? 'npm test' : `npm run ${k}`));
+
+    const reviewSummary = !validation.valid
+      ? `${validation.errors.length} verification/build error(s) remain — resolve them before pushing.`
+      : reviewData?.reviewSummary?.trim()
+      ? reviewData.reviewSummary.trim()
+      : 'Automated checks passed, but independent maintainer review did not complete — retry or inspect the diff before merging.';
+
+    const detailedInstructions = buildDetailedInstructions({
+      filePath: input.filePath,
+      targetBranch: input.targetBranch,
+      isNewFile: input.originalContent.length === 0 && input.proposedContent.length > 0,
+      buildScripts: repoCtx.buildScripts,
+      ciWorkflowsDetected: repoCtx.ciWorkflowsDetected,
+      validation,
+      confidenceScore: confidence.score,
+      testChecklist,
+    });
+
+    const reviewerVerdict =
+      !validation.valid ||
+      !confidence.reviewApproved ||
+      confidence.score < 100 ||
+      validation.deploymentReady === false
+        ? 'caution'
+        : 'approved';
+
+    const reviewerNotes =
+      reviewerVerdict === 'approved'
+        ? reviewSummary
+        : confidence.blockingReasons[0] && !reviewSummary.includes(confidence.blockingReasons[0])
+        ? `${reviewSummary} (${confidence.blockingReasons[0]})`
+        : reviewSummary;
+
+    return NextResponse.json({
+      validation,
+      reviewerVerdict,
+      reviewerNotes,
+      buildReadiness: {
+        status: confidence.status,
+        score: confidence.score,
+        checksPassed: confidence.checksPassed,
+        totalChecks: confidence.totalChecks,
+        productionNotes: !validation.valid
+          ? 'Blocked until all syntax, contract, security, or build errors are fixed.'
+          : confidence.score === 100
+          ? reviewData?.productionNotes?.trim() ||
+            `Verified 100/100 confidence across all ${confidence.totalChecks} build, contract, and maintainer safety gates.`
+          : confidence.blockingReasons[0] ||
+            reviewData?.productionNotes?.trim() ||
+            `Confidence ${confidence.score}/100 (${confidence.checksPassed}/${confidence.totalChecks} gates passed).`,
+        testChecklist,
+        reviewSummary,
+        confidenceBreakdown: confidence.breakdown,
+        detailedInstructions,
+        blockingReasons: confidence.blockingReasons,
+      },
+    });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Repository validation failed.' },

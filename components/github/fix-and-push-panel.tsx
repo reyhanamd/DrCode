@@ -337,7 +337,9 @@ export function FixAndPushPanel({
     }
   };
 
-  const handleValidateAgainstRepo = async (): Promise<ClientValidationReport | null> => {
+  const handleValidateAgainstRepo = async (
+    runReview = true
+  ): Promise<ClientValidationReport | null> => {
     if (demoMode) {
       const demoReport: ClientValidationReport = {
         valid: true,
@@ -352,9 +354,33 @@ export function FixAndPushPanel({
         repoFilesIndexed: 1,
         importedFilesChecked: 0,
         dependentFilesChecked: 0,
+        deploymentReady: true,
+        deploymentChecks: ['Module system (ESM/CommonJS) consistency check', 'Production security & regression check'],
       };
       setValidation(demoReport);
       setValidatedSnapshot(proposedContent);
+      if (runReview) {
+        setReviewerVerdict('approved');
+        setReviewerNotes('Demo verification passed.');
+        setBuildReadiness({
+          status: 'ready',
+          score: 100,
+          checksPassed: 6,
+          totalChecks: 6,
+          productionNotes: 'Verified 100/100 confidence in demo preview.',
+          testChecklist: ['npm run build', 'npm test'],
+          reviewSummary: 'Approved for merge in demo preview.',
+          confidenceBreakdown: [
+            { label: 'Syntax & AST compilation', passed: true, points: 20, maxPoints: 20 },
+            { label: 'Variable scope & references', passed: true, points: 20, maxPoints: 20 },
+            { label: 'Repo imports & packages', passed: true, points: 15, maxPoints: 15 },
+            { label: 'Caller & export contracts', passed: true, points: 15, maxPoints: 15 },
+            { label: 'Root issue, build & deployment', passed: true, points: 15, maxPoints: 15 },
+            { label: 'Maintainer review & production safety', passed: true, points: 15, maxPoints: 15 },
+          ],
+          blockingReasons: [],
+        });
+      }
       return demoReport;
     }
 
@@ -374,6 +400,9 @@ export function FixAndPushPanel({
           proposedContent,
           findingRuleId: finding.ruleId || undefined,
           findingLineStart: finding.lineStart,
+          includeReview: runReview,
+          findingTitle: finding.title,
+          findingDescription: finding.description,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -383,6 +412,11 @@ export function FixAndPushPanel({
       const report = data.validation as ClientValidationReport;
       setValidation(report);
       setValidatedSnapshot(proposedContent);
+      if (runReview && data.buildReadiness) {
+        setBuildReadiness(data.buildReadiness as ClientBuildReadiness);
+        setReviewerVerdict(data.reviewerVerdict || 'caution');
+        setReviewerNotes(data.reviewerNotes || '');
+      }
       return report;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not verify code against repository.');
@@ -512,7 +546,7 @@ export function FixAndPushPanel({
       const activeValidation =
         validation && validatedSnapshot === proposedContent
           ? validation
-          : await handleValidateAgainstRepo();
+          : await handleValidateAgainstRepo(false);
       if (activeValidation && !activeValidation.valid) {
         setError(
           `Push paused — ${activeValidation.errors.length} verification error(s) found in ${finding.filePath}. Click "Fix Validation Errors with AI" or resolve them before pushing.`
@@ -620,7 +654,7 @@ export function FixAndPushPanel({
             deletions: diffResult.deletions,
             explanation: explanation || `Submitted fix for ${finding.title}`,
             riskAssessment,
-            reviewerVerdict: reviewerVerdict === 'pending' ? 'approved' : reviewerVerdict,
+            reviewerVerdict,
             reviewerNotes,
             modelUsed: 'drcode-ai',
             payloadHash,
