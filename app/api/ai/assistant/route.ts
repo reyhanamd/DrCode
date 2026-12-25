@@ -4,6 +4,7 @@ import {
   NVIDIA_FAST_MODEL,
   NVIDIA_REPAIR_MODEL,
   callNvidiaChatCompletion,
+  sanitizePublicError,
 } from '@/lib/nvidia-ai';
 
 const assistantSchema = z.object({
@@ -51,13 +52,12 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({
-      model: 'drcode-ai',
       latencyMs: Date.now() - startMs,
       reply: res.text,
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Assistant request failed.' },
+      { error: sanitizePublicError(err, 'Assistant is temporarily unavailable. Please try again.') },
       { status: 500 }
     );
   }

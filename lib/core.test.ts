@@ -12,7 +12,7 @@ import {
   applyTargetedEdits,
   computeContributionHash,
 } from './diff';
-import { buildSafeBranchName, resolveHeadTarget } from './github-contribute';
+import { buildPrSubmissionSignature, buildSafeBranchName, resolveHeadTarget } from './github-contribute';
 import {
   NVIDIA_CODING_FAST_MODEL,
   NVIDIA_EXPLAIN_CANDIDATES,
@@ -26,14 +26,9 @@ import {
   extractJsonObjectFromText,
   fenceUntrustedCode,
   isModelUnavailableError,
+  sanitizePublicError,
   stripThinkingBlocks,
 } from './nvidia-ai';
-import {
-  DRCODE_AUDIT_MODEL,
-  DRCODE_CODING_MODEL,
-  DRCODE_EXPLAIN_MODEL,
-  DRCODE_FAST_MODEL,
-} from './drcode-ai';
 import {
   buildDetailedInstructions,
   computeRepairConfidence,
@@ -165,8 +160,8 @@ test('buildSafeBranchName and resolveHeadTarget prepare safe fork or direct PR t
 test('nvidia-ai helpers resolve live defaults, guard EOL models, strip think tags, and parse JSON safely', () => {
   assert.equal(NVIDIA_REPAIR_MODEL, 'nvidia/nemotron-3.5-super-vl-120b-a12b');
   assert.equal(NVIDIA_EXPLAIN_MODEL, 'nvidia/nemotron-3.5-super-vl-120b-a12b');
-  assert.equal(NVIDIA_FAST_MODEL, 'nvidia/nemotron-3.5-super-vl-120b-a12b');
-  assert.equal(NVIDIA_CODING_FAST_MODEL, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning');
+  assert.equal(NVIDIA_FAST_MODEL, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning');
+  assert.equal(NVIDIA_CODING_FAST_MODEL, 'nvidia/nemotron-3.5-lightning-30b-a3b');
 
   // Strict guarantee: zero flash or lite models in any coding, explain, or fallback pool
   const allConfiguredModels = [
@@ -177,14 +172,65 @@ test('nvidia-ai helpers resolve live defaults, guard EOL models, strip think tag
     ...NVIDIA_MODEL_CANDIDATES,
     ...NVIDIA_EXPLAIN_CANDIDATES,
     ...NVIDIA_FAST_CANDIDATES,
-    DRCODE_CODING_MODEL,
-    DRCODE_AUDIT_MODEL,
-    DRCODE_EXPLAIN_MODEL,
-    DRCODE_FAST_MODEL,
   ];
   for (const id of allConfiguredModels) {
     assert.equal(/(?:flash|lite)/i.test(id), false, `Model ${id} must not be flash or lite`);
   }
+
+  // Sanitized public error messages never leak model names, provider details, or upstream dumps
+  const sanitized = sanitizePublicError(
+    new Error('NVIDIA NIM attempts failed (nvidia/nemotron-3.5-super-vl-120b-a12b stream stalled) gemini-helium 503'),
+    'Service temporarily busy.'
+  );
+  assert.equal(sanitized, 'Service temporarily busy.');
+  assert.equal(
+    sanitizePublicError(new Error('Invalid GitHub repository URL.'), 'Service temporarily busy.'),
+    'Invalid GitHub repository URL.'
+  );
+
+  // Duplicate PR signature matches identical normalized content and detects any change
+  const baseSig = buildPrSubmissionSignature({
+    filePath: 'src/index.ts',
+    proposedContent: 'const a = 1;\r\nexport default a;\r\n',
+    title: 'Fix: guard input',
+    body: '### Problem\nGuards bad input.',
+  });
+  assert.equal(
+    buildPrSubmissionSignature({
+      filePath: ' src/index.ts ',
+      proposedContent: 'const a = 1;\nexport default a;\n',
+      title: 'Fix: guard input',
+      body: '### Problem\r\nGuards bad input.',
+    }),
+    baseSig
+  );
+  assert.notEqual(
+    buildPrSubmissionSignature({
+      filePath: 'src/index.ts',
+      proposedContent: 'const a = 2;\nexport default a;\n',
+      title: 'Fix: guard input',
+      body: '### Problem\nGuards bad input.',
+    }),
+    baseSig
+  );
+  assert.notEqual(
+    buildPrSubmissionSignature({
+      filePath: 'src/index.ts',
+      proposedContent: 'const a = 1;\nexport default a;\n',
+      title: 'Fix: guard input',
+      body: '### Problem\nUpdated description.',
+    }),
+    baseSig
+  );
+  assert.notEqual(
+    buildPrSubmissionSignature({
+      filePath: 'src/index.ts',
+      proposedContent: 'const a = 1;\nexport default a;\n',
+      title: 'Fix: updated title',
+      body: '### Problem\nGuards bad input.',
+    }),
+    baseSig
+  );
 
   const prev = process.env['NVIDIA_API_KEY'];
   const prevNv = process.env['NVAPI_KEY'];

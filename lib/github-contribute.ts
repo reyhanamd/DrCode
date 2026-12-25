@@ -16,6 +16,20 @@ export function buildSafeBranchName(requested: string | undefined, fallbackSeed 
   return `drcode/fix-${fallbackSeed}`;
 }
 
+export function buildPrSubmissionSignature(params: {
+  filePath: string;
+  proposedContent: string;
+  title: string;
+  body: string;
+}): string {
+  return JSON.stringify([
+    params.filePath.trim(),
+    params.proposedContent.replace(/\r\n/g, '\n').trim(),
+    params.title.trim(),
+    params.body.replace(/\r\n/g, '\n').trim(),
+  ]);
+}
+
 export function contributePullRequest() {
   return {};
 }

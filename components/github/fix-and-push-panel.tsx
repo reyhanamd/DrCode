@@ -19,7 +19,7 @@ import { PrCelebration } from '@/components/common/pr-celebration';
 import { useApp } from '@/components/providers/app-providers';
 import { playPartyPopSound, unlockCelebrationAudio } from '@/lib/celebration';
 import { computeContributionHash, computeUnifiedDiff } from '@/lib/diff';
-import { buildSafeBranchName } from '@/lib/github-contribute';
+import { buildPrSubmissionSignature, buildSafeBranchName } from '@/lib/github-contribute';
 import {
   createContribution,
   createRepair,
@@ -38,6 +38,8 @@ import type {
 interface FixAndPushPanelProps {
   finding: FindingRecord;
   repo: RepositoryRecord | null;
+  pastContributions?: ContributionRecord[];
+  pastRepairs?: RepairRecord[];
   demoMode?: boolean;
   onCommitted?: (result: {
     repair?: RepairRecord;
@@ -98,6 +100,8 @@ interface ClientBuildReadiness {
 export function FixAndPushPanel({
   finding,
   repo,
+  pastContributions = [],
+  pastRepairs = [],
   demoMode = false,
   onCommitted,
 }: FixAndPushPanelProps) {
@@ -168,6 +172,46 @@ export function FixAndPushPanel({
     usedFork?: boolean;
     savedContributionId?: string;
   } | null>(null);
+  const [sessionSubmittedSigs, setSessionSubmittedSigs] = useState<string[]>([]);
+
+  const submittedPrSignatures = useMemo(() => {
+    const sigs = new Set<string>(sessionSubmittedSigs);
+    for (const c of pastContributions) {
+      if (c.status !== 'submitted') continue;
+      const linkedRepair =
+        (c.repairId && pastRepairs.find((r) => r.id === c.repairId)) ||
+        pastRepairs.find((r) => r.findingId === c.findingId) ||
+        null;
+      if (linkedRepair?.proposedContent) {
+        sigs.add(
+          buildPrSubmissionSignature({
+            filePath: linkedRepair.filePath || finding.filePath,
+            proposedContent: linkedRepair.proposedContent,
+            title: c.title || '',
+            body: c.body || '',
+          })
+        );
+      }
+    }
+    return sigs;
+  }, [sessionSubmittedSigs, pastContributions, pastRepairs, finding.filePath]);
+
+  const hasPreviousPr =
+    sessionSubmittedSigs.length > 0 ||
+    pastContributions.some((c) => c.status === 'submitted');
+
+  const currentPrSignature = useMemo(
+    () =>
+      buildPrSubmissionSignature({
+        filePath: finding.filePath,
+        proposedContent,
+        title: prTitle,
+        body: prBody,
+      }),
+    [finding.filePath, proposedContent, prTitle, prBody]
+  );
+
+  const isExactDuplicatePr = submittedPrSignatures.has(currentPrSignature);
 
   useEffect(() => {
     if (demoMode) return;
@@ -323,7 +367,7 @@ export function FixAndPushPanel({
       if (user) {
         void logAiUsage(user.uid, {
           taskType: 'code_repair',
-          model: 'drcode-ai',
+          model: 'automated',
           repoFullName: finding.repoFullName,
           status: 'completed',
           latencyMs: Date.now() - started,
@@ -507,7 +551,26 @@ export function FixAndPushPanel({
       setError('Make a manual edit or run Fix with AI first so there is a diff to push.');
       return;
     }
+    if (isExactDuplicatePr) {
+      setError(
+        'A Pull Request was already sent for this exact code, title, and description. Edit the code, title, or description to send another PR.'
+      );
+      return;
+    }
     if (demoMode) {
+      const demoTitle = prTitle.trim() || `Fix: ${finding.title}`;
+      const demoBody =
+        prBody.trim() ||
+        `### Summary\nResolves **${finding.title}** in \`${finding.filePath}\`.`;
+      setPrTitle(demoTitle);
+      setPrBody(demoBody);
+      const sig = buildPrSubmissionSignature({
+        filePath: finding.filePath,
+        proposedContent,
+        title: demoTitle,
+        body: demoBody,
+      });
+      setSessionSubmittedSigs((prev) => (prev.includes(sig) ? prev : [...prev, sig]));
       setPushResult({
         githubUrl: 'https://github.com/demo/repo/pull/1',
         githubNumber: 1,
@@ -627,6 +690,17 @@ export function FixAndPushPanel({
         throw new Error(data.error || 'Failed to push commit and Pull Request to GitHub.');
       }
 
+      setPrTitle(finalTitle);
+      setPrBody(finalBody);
+      const submittedSig = buildPrSubmissionSignature({
+        filePath: finding.filePath,
+        proposedContent,
+        title: finalTitle,
+        body: finalBody,
+      });
+      setSessionSubmittedSigs((prev) =>
+        prev.includes(submittedSig) ? prev : [...prev, submittedSig]
+      );
       setPushResult({
         githubUrl: data.githubUrl,
         githubNumber: data.githubNumber,
@@ -656,7 +730,7 @@ export function FixAndPushPanel({
             riskAssessment,
             reviewerVerdict,
             reviewerNotes,
-            modelUsed: 'drcode-ai',
+            modelUsed: 'automated',
             payloadHash,
             status: 'submitted',
           });
@@ -1352,8 +1426,12 @@ export function FixAndPushPanel({
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
           <div className="text-[13px] text-[#565878]">
-            {hasChanges
-              ? buildReadiness?.status === 'caution' && validatedSnapshot === proposedContent
+            {isExactDuplicatePr
+              ? 'Pull Request already sent for this exact code and description. Edit the code, title, or description to send another PR.'
+              : hasChanges
+              ? hasPreviousPr
+                ? `Changes detected since your last PR. Ready to push an updated PR for ${finding.filePath} to ${targetBranch}.`
+                : buildReadiness?.status === 'caution' && validatedSnapshot === proposedContent
                 ? `Review recommended (${buildReadiness.score}/100 confidence) before pushing ${finding.filePath} to ${targetBranch}.`
                 : !fileExists
                 ? `Ready to create ${finding.filePath} (+${diffResult.additions} lines) on ${targetBranch}.`
@@ -1362,19 +1440,30 @@ export function FixAndPushPanel({
           </div>
           <button
             type="button"
-            disabled={pushing || !hasChanges}
+            disabled={pushing || !hasChanges || isExactDuplicatePr}
             onClick={() => void handleOneTapPush()}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl dc-btn-primary text-white text-[14px] font-semibold disabled:opacity-50"
+            className={`inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-white text-[14px] font-semibold transition-colors ${
+              isExactDuplicatePr
+                ? 'bg-emerald-600 hover:bg-emerald-600 border border-emerald-700/20 cursor-not-allowed opacity-95'
+                : 'dc-btn-primary disabled:opacity-50'
+            }`}
           >
             {pushing ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Pushing Commit &amp; Opening PR...</span>
               </>
+            ) : isExactDuplicatePr ? (
+              <>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Pull Request Sent</span>
+              </>
             ) : (
               <>
                 <GitPullRequest className="w-4 h-4" />
-                <span>Push &amp; Open Pull Request</span>
+                <span>
+                  {hasPreviousPr ? 'Push Updated Pull Request' : 'Push & Open Pull Request'}
+                </span>
               </>
             )}
           </button>

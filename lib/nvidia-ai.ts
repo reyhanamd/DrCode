@@ -1,41 +1,30 @@
-import { isGeminiConfigured, runDrCodeAi } from './drcode-ai';
-
 export const NVIDIA_NIM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 
-// Live NVIDIA NIM flagship coding & detailed-explanation models (zero flash/lite models)
+// Live verified NVIDIA NIM coding & detailed-explanation models (zero flash/lite models)
 export const NVIDIA_REPAIR_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
 export const NVIDIA_EXPLAIN_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
-export const NVIDIA_FAST_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
-export const NVIDIA_CODING_FAST_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
+export const NVIDIA_FAST_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
+export const NVIDIA_CODING_FAST_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
 
 export const NVIDIA_MODEL_CANDIDATES = [
   'nvidia/nemotron-3.5-super-vl-120b-a12b',
-  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
   'nvidia/nemotron-3.5-lightning-30b-a3b',
-  'thinkingmachines/inkling-2-small',
-  'qwen/qwen4-35b-a3b',
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
   'poolside/laguna-xs-2.1',
-  'moonshotai/kimi-k3.1-pro',
-  'stepfun-ai/step-5-preview',
 ] as const;
 
 export const NVIDIA_EXPLAIN_CANDIDATES = [
   'nvidia/nemotron-3.5-super-vl-120b-a12b',
-  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
   'nvidia/nemotron-3.5-lightning-30b-a3b',
-  'thinkingmachines/inkling-2-small',
-  'moonshotai/kimi-k3.1-pro',
-  'qwen/qwen4-35b-a3b',
-  'stepfun-ai/step-5-preview',
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+  'poolside/laguna-xs-2.1',
 ] as const;
 
 export const NVIDIA_FAST_CANDIDATES = [
-  'nvidia/nemotron-3.5-super-vl-120b-a12b',
   'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
   'nvidia/nemotron-3.5-lightning-30b-a3b',
-  'thinkingmachines/inkling-2-small',
-  'qwen/qwen4-35b-a3b',
-  'moonshotai/kimi-k3.1-pro',
+  'nvidia/nemotron-3.5-super-vl-120b-a12b',
+  'poolside/laguna-xs-2.1',
 ] as const;
 
 const DEPRECATED_MODELS = new Set([
@@ -91,7 +80,7 @@ export function isNvidiaConfigured(): boolean {
 export function getNvidiaApiKeyFromEnv(): string {
   const apiKey = (process.env['NVIDIA_API_KEY'] || process.env['NVAPI_KEY'] || '').trim();
   if (!apiKey) {
-    throw new Error('NVIDIA_API_KEY is not set in server environment variables.');
+    throw new Error('Automated processing service is currently unavailable. Please try again later.');
   }
   return apiKey;
 }
@@ -228,8 +217,8 @@ async function runSingleNvidiaRequest(params: {
 }): Promise<{ text: string; model: string }> {
   const modelKey = params.model.toLowerCase();
   const effectiveMaxTokens = Math.max(params.maxTokens, params.jsonMode ? 2400 : 1200);
-  const totalBudgetMs = Math.max(params.timeoutMs ?? 60000, 20000);
-  const stallTimeoutMs = 12000;
+  const totalBudgetMs = Math.max(params.timeoutMs ?? 60000, 25000);
+  const stallTimeoutMs = 24000;
 
   const isNemotronReasoningModel = /nemotron/i.test(modelKey);
   const buildPayload = (withJsonFormat: boolean, withThinkingToggle: boolean): Record<string, unknown> => {
@@ -247,8 +236,7 @@ async function runSingleNvidiaRequest(params: {
       p.response_format = { type: 'json_object' };
     }
     if (withThinkingToggle) {
-      // Nemotron reasoning models spend 35-55s emitting internal <think> tokens unless
-      // enable_thinking=false is set; disabling hidden chain-of-thought drops latency from ~45s to ~1-3s.
+      // Disable hidden chain-of-thought tokens on reasoning models so latency drops from ~45s to ~1-3s.
       p.chat_template_kwargs = { enable_thinking: false };
     }
     return p;
@@ -256,17 +244,17 @@ async function runSingleNvidiaRequest(params: {
 
   const controller = new AbortController();
   const totalTimer = setTimeout(() => {
-    controller.abort(new Error(`AI request exceeded ${Math.round(totalBudgetMs / 1000)}s total budget.`));
+    controller.abort(new Error('Request timed out.'));
   }, totalBudgetMs);
 
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
-  const resetIdleTimer = (reason: string) => {
+  const resetIdleTimer = () => {
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      controller.abort(new Error(reason));
+      controller.abort(new Error('Stream timeout.'));
     }, stallTimeoutMs);
   };
-  resetIdleTimer(`Model ${params.model} stalled before first token.`);
+  resetIdleTimer();
 
   const clearTimers = () => {
     clearTimeout(totalTimer);
@@ -306,7 +294,7 @@ async function runSingleNvidiaRequest(params: {
         modelsWithoutThinkingToggle.add(modelKey);
         useThinkingToggle = false;
       }
-      resetIdleTimer(`Model ${params.model} stalled before retry response.`);
+      resetIdleTimer();
       res = await makeRequest(buildPayload(useJsonFormat, useThinkingToggle));
       if (!res.ok && (res.status === 400 || res.status === 422) && (useJsonFormat || useThinkingToggle)) {
         if (useJsonFormat) {
@@ -337,7 +325,7 @@ async function runSingleNvidiaRequest(params: {
       throw new NvidiaRequestError(message, res.status);
     }
 
-    resetIdleTimer(`Model ${params.model} stream stalled between chunks.`);
+    resetIdleTimer();
 
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
     if (!contentType.includes('text/event-stream') || !res.body) {
@@ -359,7 +347,7 @@ async function runSingleNvidiaRequest(params: {
           cleaned = reasoningContent.slice(firstBrace, lastBrace + 1);
         }
       }
-      if (!cleaned) throw new Error('AI service returned an empty completion.');
+      if (!cleaned) throw new Error('Empty completion received.');
       return { text: cleaned, model: data.model || params.model };
     }
 
@@ -373,7 +361,7 @@ async function runSingleNvidiaRequest(params: {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      resetIdleTimer(`Model ${params.model} stream stalled between chunks.`);
+      resetIdleTimer();
       buffer += decoder.decode(value, { stream: true });
 
       const lines = buffer.split(/\r?\n/);
@@ -415,7 +403,7 @@ async function runSingleNvidiaRequest(params: {
       }
     }
     if (!cleaned) {
-      throw new Error('AI service returned an empty completion.');
+      throw new Error('Empty completion received.');
     }
 
     return {
@@ -428,10 +416,10 @@ async function runSingleNvidiaRequest(params: {
 }
 
 /**
- * NVIDIA-first AI orchestrator for all DrCode coding, auditing, investigation,
- * PR authoring, and chat workflows. Uses live NVIDIA NIM models with fast real-time
- * failover and cooldowns whenever NVIDIA_API_KEY is configured, and falls back to
- * standard-tier Gemini only if no NVIDIA key is present.
+ * Strictly NVIDIA NIM server-side orchestrator for all DrCode coding, auditing,
+ * investigation, PR authoring, documentation, and chat workflows.
+ * Uses only live verified full-strength models (zero flash/lite, zero third-party fallbacks)
+ * and never exposes internal model IDs, provider details, or raw upstream errors.
  */
 export async function callNvidiaChatCompletion(params: {
   apiKey?: string;
@@ -450,17 +438,7 @@ export async function callNvidiaChatCompletion(params: {
   const effectiveKey = params.apiKey?.trim() || configuredEnvKey;
 
   if (!effectiveKey) {
-    if (isGeminiConfigured()) {
-      return runDrCodeAi({
-        systemInstruction: params.systemInstruction,
-        userPrompt: params.userPrompt,
-        speed: params.speed ?? 'fast',
-        jsonMode: Boolean(params.jsonMode),
-        responseSchema: params.responseSchema,
-        timeoutMs: params.timeoutMs ?? 30000,
-      });
-    }
-    throw new Error('NVIDIA_API_KEY is not set in server environment variables.');
+    throw new Error('Automated processing service is currently unavailable. Please try again later.');
   }
 
   const resolvedCfg = resolveNvidiaConfig({ apiKey: effectiveKey, model: params.model });
@@ -508,9 +486,7 @@ export async function callNvidiaChatCompletion(params: {
 
   const queue = [...readyQueue, ...cooledQueue];
   let discoveredCatalog = false;
-  let lastError: unknown = null;
-  const nvidiaErrors: string[] = [];
-  const maxAttempts = 6;
+  const maxAttempts = 4;
 
   while (queue.length > 0 && tried.size < maxAttempts) {
     const model = queue.shift()!;
@@ -518,7 +494,7 @@ export async function callNvidiaChatCompletion(params: {
 
     try {
       const attemptTimeout =
-        params.timeoutMs ?? (isCodingTask || isExplainTask ? 60000 : 40000);
+        params.timeoutMs ?? (isCodingTask || isExplainTask ? 60000 : 35000);
       return await runSingleNvidiaRequest({
         apiKey: effectiveKey,
         model,
@@ -530,13 +506,13 @@ export async function callNvidiaChatCompletion(params: {
         timeoutMs: attemptTimeout,
       });
     } catch (err) {
-      lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
       const status = err instanceof NvidiaRequestError ? err.status : undefined;
-      nvidiaErrors.push(`${model} (${status ?? 'err'}): ${msg.slice(0, 110)}`);
 
       if (status === 401 || status === 403) {
-        throw new Error('NVIDIA_API_KEY was rejected. Verify your NVIDIA NIM key and permissions.');
+        throw new Error(
+          'Automated processing service credentials are unavailable. Please contact the workspace administrator.'
+        );
       }
 
       if (isModelUnavailableError(msg, status)) {
@@ -550,36 +526,23 @@ export async function callNvidiaChatCompletion(params: {
           queue.push(...readyQueue.splice(0), ...cooledQueue.splice(0));
         }
       } else if (status === 429 || (status && status >= 500) || /timeout|aborted/i.test(msg)) {
-        runtimeModelCooldownUntil.set(model.toLowerCase(), Date.now() + 90 * 1000);
+        runtimeModelCooldownUntil.set(model.toLowerCase(), Date.now() + 45 * 1000);
       }
     }
   }
 
-  // Last-resort safety fallback to Gemini if all NVIDIA attempts transiently failed and Gemini key exists
-  if (isGeminiConfigured()) {
-    try {
-      return await runDrCodeAi({
-        systemInstruction: params.systemInstruction,
-        userPrompt: params.userPrompt,
-        speed: params.speed ?? 'fast',
-        jsonMode: Boolean(params.jsonMode),
-        responseSchema: params.responseSchema,
-        timeoutMs: params.timeoutMs ?? 28000,
-      });
-    } catch (fallbackErr) {
-      const fbMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
-      throw new Error(
-        `NVIDIA NIM attempts failed (${nvidiaErrors.slice(0, 3).join('; ')}) and fallback failed: ${fbMsg.slice(0, 160)}`
-      );
-    }
-  }
+  throw new Error('Automated processing is temporarily busy. Please try again in a moment.');
+}
 
-  if (lastError instanceof Error) {
-    const msg = lastError.message;
-    if (isModelUnavailableError(msg)) {
-      throw new Error('No compatible NVIDIA AI model is currently available. Please retry in a moment.');
-    }
-    throw lastError;
+export function sanitizePublicError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  if (!raw.trim()) return fallback;
+  if (
+    /nvidia|nim|gemini|nemotron|qwen|kimi|moonshot|stepfun|poolside|inkling|gemma|helium|hydrogen|nvapi|api[_ ]key|total budget|stream stalled|stream timeout|service_unavailable|rate limit|quota|free tier|\{"error"/i.test(
+      raw
+    )
+  ) {
+    return fallback;
   }
-  throw new Error('AI completion failed across available NVIDIA models.');
+  return raw;
 }

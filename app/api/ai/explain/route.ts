@@ -6,7 +6,7 @@ import {
   NVIDIA_EXPLAIN_MODEL,
   callNvidiaChatCompletion,
   fenceUntrustedCode,
-  isNvidiaConfigured,
+  sanitizePublicError,
 } from '@/lib/nvidia-ai';
 
 const explainSchema = z.object({
@@ -52,14 +52,12 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({
-      model: res.model,
-      aiProvider: isNvidiaConfigured() ? 'nvidia-nim' : 'managed-fallback',
       latencyMs: Date.now() - startMs,
       explanation: res.text,
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Code explanation failed.' },
+      { error: sanitizePublicError(err, 'Code explanation is temporarily unavailable. Please try again.') },
       { status: 500 }
     );
   }

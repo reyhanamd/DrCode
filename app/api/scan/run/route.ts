@@ -26,7 +26,6 @@ import {
   type ScannedFindingDraft,
 } from '@/lib/scanner';
 
-import { isGeminiConfigured } from '@/lib/drcode-ai';
 import {
   extractExports,
   extractImportsDetailed,
@@ -92,8 +91,8 @@ async function runDeepAiAuditOnTopFiles(
   fileEntries: Array<{ filePath: string; content: string }>,
   repoMetaSummary = ''
 ): Promise<{ findings: ScannedFindingDraft[]; log: string }> {
-  if ((!isNvidiaConfigured() && !isGeminiConfigured()) || fileEntries.length === 0) {
-    return { findings: [], log: 'Deep AI code audit skipped (no high-risk source targets).' };
+  if (!isNvidiaConfigured() || fileEntries.length === 0) {
+    return { findings: [], log: 'Deep code audit skipped (no high-risk source targets).' };
   }
   const priorityScore = (p: string) => {
     const l = p.toLowerCase();

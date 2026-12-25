@@ -8,7 +8,7 @@ import {
   callNvidiaChatCompletion,
   extractJsonObjectFromText,
   fenceUntrustedCode,
-  isNvidiaConfigured,
+  sanitizePublicError,
 } from '@/lib/nvidia-ai';
 
 const investigateSchema = z.object({
@@ -119,8 +119,6 @@ export async function POST(req: NextRequest) {
         : 0.78;
 
     return NextResponse.json({
-      model: res.model,
-      aiProvider: isNvidiaConfigured() ? 'nvidia-nim' : 'managed-fallback',
       latencyMs: Date.now() - startMs,
       fetchedFullFile,
       investigation: {
@@ -137,7 +135,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Investigation failed.' },
+      { error: sanitizePublicError(err, 'Investigation is temporarily unavailable. Please try again.') },
       { status: 500 }
     );
   }

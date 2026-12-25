@@ -6,6 +6,7 @@ import {
   NVIDIA_REPAIR_MODEL,
   callNvidiaChatCompletion,
   fenceUntrustedCode,
+  sanitizePublicError,
 } from '@/lib/nvidia-ai';
 
 const chatSchema = z.object({
@@ -55,13 +56,12 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({
-      model: 'drcode-ai',
       latencyMs: Date.now() - startMs,
       reply: res.text,
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Investigation chat failed.' },
+      { error: sanitizePublicError(err, 'Investigation chat is temporarily unavailable. Please try again.') },
       { status: 500 }
     );
   }

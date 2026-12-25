@@ -29,7 +29,7 @@ import {
   callNvidiaChatCompletion,
   extractJsonObjectFromText,
   fenceUntrustedCode,
-  isNvidiaConfigured,
+  sanitizePublicError,
 } from '@/lib/nvidia-ai';
 import {
   detectApiRoutes,
@@ -476,7 +476,6 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    let activeModelName: string = NVIDIA_REPAIR_MODEL;
 
     const style = detectCodeStyle(originalContent || '\n');
     const styleNote = isNewFile
@@ -555,7 +554,6 @@ export async function POST(req: NextRequest) {
         systemInstruction: docSystemPrompt,
         userPrompt: `${contextHeader}${seedDiffNote}${existingNote}`,
       });
-      activeModelName = docGen.model;
 
       const parsedDoc = extractJsonObjectFromText<
         RepairJsonPayload & {
@@ -584,7 +582,6 @@ export async function POST(req: NextRequest) {
           ].join(' '),
           userPrompt: `${contextHeader}${seedDiffNote}${existingNote}`,
         });
-        activeModelName = plainRes.model;
         cleanedDoc = cleanFencedCode(plainRes.text);
       }
 
@@ -617,7 +614,6 @@ export async function POST(req: NextRequest) {
         userPrompt: `${contextHeader}${seedDiffNote}\n\n${fenceUntrustedCode(input.filePath, focusedSource)}`,
       });
 
-      activeModelName = pass1.model;
       const parsed1 = extractJsonObjectFromText<
         Omit<RepairJsonPayload, 'edits'> & {
           patchedCode?: string;
@@ -965,7 +961,6 @@ export async function POST(req: NextRequest) {
             fenceUntrustedCode(input.filePath, redactSecrets(baseCodeForRefine)),
           ].join('\n'),
         });
-        activeModelName = refineRes.model;
 
         const refineParsed = extractJsonObjectFromText<
           RepairJsonPayload & {
@@ -1107,8 +1102,6 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({
-      model: activeModelName,
-      aiProvider: isNvidiaConfigured() ? 'nvidia-nim' : 'managed-fallback',
       confidenceScore: confidence.score,
       latencyMs: Date.now() - startMs,
       isNewFile,
@@ -1136,7 +1129,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Automated fix generation failed.' },
+      { error: sanitizePublicError(err, 'Automated fix generation is temporarily unavailable. Please try again.') },
       { status: 500 }
     );
   }

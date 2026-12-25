@@ -189,6 +189,8 @@ export default function FixFindingPage() {
           <FixAndPushPanel
             finding={finding}
             repo={repo}
+            pastContributions={pastContributions}
+            pastRepairs={pastRepairs}
             demoMode={isDemo}
             onCommitted={() => {
               void refreshRecords();

@@ -7,7 +7,7 @@ import {
   callNvidiaChatCompletion,
   extractJsonObjectFromText,
   fenceUntrustedCode,
-  isNvidiaConfigured,
+  sanitizePublicError,
 } from '@/lib/nvidia-ai';
 
 const prWriteSchema = z.object({
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
       maxTokens: 2048,
       jsonMode: true,
       responseSchema: PR_WRITE_SCHEMA,
-      timeoutMs: 14000,
+      timeoutMs: 20000,
     });
 
     const parsed = extractJsonObjectFromText<{
@@ -85,8 +85,6 @@ export async function POST(req: NextRequest) {
     }>(res.text);
 
     return NextResponse.json({
-      model: res.model,
-      aiProvider: isNvidiaConfigured() ? 'nvidia-nim' : 'managed-fallback',
       latencyMs: Date.now() - startMs,
       title: parsed?.title?.trim() || `fix(${fileName}): ${input.findingTitle}`,
       body:
@@ -106,7 +104,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'PR generation failed.' },
+      { error: sanitizePublicError(err, 'PR description generation is temporarily unavailable. Please try again.') },
       { status: 500 }
     );
   }
