@@ -1,10 +1,15 @@
+import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { isSafeBranchName } from './github-parse';
 
 const MAX_COMPRESSED_BYTES = 45 * 1024 * 1024; // 45 MB compressed archive cap
-const MAX_DECOMPRESSED_BYTES = 150 * 1024 * 1024; // 150 MB gunzipped tar cap
-const MAX_TEXT_FILE_BYTES = 400_000; // 400 KB per-file inspection cap
+const MAX_DECOMPRESSED_BYTES = 160 * 1024 * 1024; // 160 MB gunzipped tar cap
+const MAX_TEXT_FILE_BYTES = 500_000; // 500 KB per-file inspection cap
 const SKIP_DIRS_RE = /(?:^|\/)(?:node_modules|\.git|dist|build|\.next|out|coverage|vendor|__pycache__|target|\.venv|venv)\//i;
+
+const ARCHIVE_CACHE_TTL_MS = 90_000; // 90 seconds short TTL
+const MAX_CACHE_ENTRIES = 3;
+const archiveCache = new Map<string, { expiresAt: number; result: TarballArchiveResult }>();
 
 export interface SmartHttpRefsResult {
   ok: boolean;
@@ -289,26 +294,15 @@ export async function fetchGitRefsOverSmartHttp(
   }
 }
 
-export async function fetchPublicRepoArchive(
-  owner: string,
-  repo: string,
-  ref: string
+async function downloadAndExtractTarball(
+  url: string,
+  headers: Record<string, string>
 ): Promise<TarballArchiveResult> {
-  if (!isSafeBranchName(ref) && !/^[0-9a-f]{7,40}$/i.test(ref)) {
-    return {
-      ok: false,
-      status: 400,
-      allPaths: [],
-      fileContents: new Map(),
-      error: 'Invalid branch or commit ref.',
-    };
-  }
-
-  const url = `https://codeload.github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tar.gz/${encodeURIComponent(ref)}`;
   try {
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'DrCode-Platform' },
+      headers,
       cache: 'no-store',
+      redirect: 'follow',
     });
 
     if (!res.ok) {
@@ -317,7 +311,10 @@ export async function fetchPublicRepoArchive(
         status: res.status,
         allPaths: [],
         fileContents: new Map(),
-        error: res.status === 404 ? 'Repository archive not found.' : `Could not download repository archive (${res.status}).`,
+        error:
+          res.status === 404
+            ? 'Repository archive not found.'
+            : `Could not download repository archive (${res.status}).`,
       };
     }
 
@@ -388,4 +385,104 @@ export async function fetchPublicRepoArchive(
       error: err instanceof Error ? err.message : 'Failed to extract repository archive.',
     };
   }
+}
+
+function getCacheKey(owner: string, repo: string, ref: string, token?: string | null): string {
+  const tokenScope = token
+    ? crypto.createHash('sha256').update(token).digest('hex').slice(0, 16)
+    : 'public';
+  return `${owner.toLowerCase()}/${repo.toLowerCase()}@${ref}:${tokenScope}`;
+}
+
+function saveArchiveCache(key: string, result: TarballArchiveResult): void {
+  if (!result.ok) return;
+  const now = Date.now();
+  for (const [k, entry] of archiveCache.entries()) {
+    if (entry.expiresAt <= now) archiveCache.delete(k);
+  }
+  while (archiveCache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = archiveCache.keys().next().value;
+    if (!oldest) break;
+    archiveCache.delete(oldest);
+  }
+  archiveCache.set(key, { expiresAt: now + ARCHIVE_CACHE_TTL_MS, result });
+}
+
+export async function fetchPublicRepoArchive(
+  owner: string,
+  repo: string,
+  ref: string
+): Promise<TarballArchiveResult> {
+  if (!isSafeBranchName(ref) && !/^[0-9a-f]{7,40}$/i.test(ref)) {
+    return {
+      ok: false,
+      status: 400,
+      allPaths: [],
+      fileContents: new Map(),
+      error: 'Invalid branch or commit ref.',
+    };
+  }
+
+  const key = getCacheKey(owner, repo, ref, null);
+  const cached = archiveCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.result;
+  }
+
+  const url = `https://codeload.github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tar.gz/${encodeURIComponent(ref)}`;
+  const result = await downloadAndExtractTarball(url, { 'User-Agent': 'DrCode-Platform' });
+  saveArchiveCache(key, result);
+  return result;
+}
+
+/**
+ * Loads the complete repository tarball into memory (supports both private and
+ * public repos via GitHub token, falling back to public codeload archive).
+ * Cache entries are isolated by SHA-256 hash of the token so private repo data
+ * is never shared across different users.
+ */
+export async function fetchRepoArchiveWithAuth(
+  owner: string,
+  repo: string,
+  ref: string,
+  token?: string | null
+): Promise<TarballArchiveResult> {
+  if (!isSafeBranchName(ref) && !/^[0-9a-f]{7,40}$/i.test(ref)) {
+    return {
+      ok: false,
+      status: 400,
+      allPaths: [],
+      fileContents: new Map(),
+      error: 'Invalid branch or commit ref.',
+    };
+  }
+
+  if (token && token.trim()) {
+    const cleanToken = token.trim();
+    const authKey = getCacheKey(owner, repo, ref, cleanToken);
+    const cached = archiveCache.get(authKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.result;
+    }
+
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tarball/${encodeURIComponent(ref)}`;
+    const authResult = await downloadAndExtractTarball(apiUrl, {
+      'User-Agent': 'DrCode-Platform',
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${cleanToken}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+    });
+    if (authResult.ok) {
+      saveArchiveCache(authKey, authResult);
+      return authResult;
+    }
+    // If token lacked scope or failed for a public repo, try codeload fallback
+    if (authResult.status === 401 || authResult.status === 403 || authResult.status === 404) {
+      const publicResult = await fetchPublicRepoArchive(owner, repo, ref);
+      if (publicResult.ok) return publicResult;
+    }
+    return authResult;
+  }
+
+  return fetchPublicRepoArchive(owner, repo, ref);
 }

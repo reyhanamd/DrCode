@@ -558,7 +558,7 @@ export function scanFileContent(filePath: string, content: string): ScannedFindi
 
     let matchesInFile = 0;
     for (let i = 0; i < lines.length; i++) {
-      if (matchesInFile >= 8) break; // capture deep findings across entire file without noisy flooding
+      if (matchesInFile >= 50) break; // inspect the entire file thoroughly
       const line = lines[i];
       if (line.length > 500) continue; // skip minified single lines
       const trimmed = line.trim();
@@ -595,17 +595,121 @@ export function scanFileContent(filePath: string, content: string): ScannedFindi
     }
   }
 
+  // Whole-file context-aware production & runtime checks for JS/TS/React/Next.js files
+  if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/i.test(lowerPath)) {
+    const hasUseClient = /^\s*['"]use client['"];?/m.test(lines.slice(0, 12).join('\n'));
+    const isNextAppNonApi =
+      /(?:^|\/)app\/.+\.(?:tsx|jsx|ts|js)$/i.test(filePath) &&
+      !/(?:^|\/)app\/api\//i.test(filePath) &&
+      !/(?:^|\/)(?:__tests__|tests?|spec)\//i.test(filePath);
+
+    // 1. React hooks or browser globals inside Next.js App Router Server Component without 'use client'
+    if (isNextAppNonApi && !hasUseClient) {
+      const hookIdx = lines.findIndex((ln) =>
+        /\b(?:useState|useEffect|useReducer|useContext|useRef|useCallback|useMemo|useRouter|usePathname|useSearchParams)\s*\(/.test(ln)
+      );
+      if (hookIdx >= 0) {
+        findings.push({
+          title: 'React Client Hook used without "use client" directive in Next.js App Router file',
+          category: 'frontend',
+          severity: 'critical',
+          confidence: 0.94,
+          filePath,
+          lineStart: hookIdx + 1,
+          lineEnd: hookIdx + 1,
+          description: 'Next.js App Router treats files under app/ as Server Components by default; calling client hooks without "use client" fails production builds (`next build`).',
+          codeSnippet: getSnippet(lines, hookIdx, 3),
+          rootCause: 'Client-only React/Next.js hook is invoked in a Server Component module.',
+          evidence: `Line ${hookIdx + 1} uses a client hook in ${filePath} without a top-level "use client" directive.`,
+          reproductionSteps: `Run next build or inspect line 1 and line ${hookIdx + 1} of ${filePath}.`,
+          potentialImpact: 'Production build fails with React Server Component hook compilation errors.',
+          suggestedFix: 'Add "use client"; as the first statement or move interactive hook logic into a dedicated client component.',
+          scanner: 'nextjs-build-scanner',
+          ruleId: 'bug-rsc-missing-use-client',
+        });
+      }
+
+      const browserIdx = lines.findIndex((ln) => {
+        const t = ln.trim();
+        if (t.startsWith('//') || t.startsWith('*')) return false;
+        if (/typeof\s+(?:window|document|localStorage|sessionStorage)/.test(ln)) return false;
+        return /\b(?:window|localStorage|sessionStorage)\s*\./.test(ln);
+      });
+      if (browserIdx >= 0) {
+        findings.push({
+          title: 'Unguarded browser global access in Server Component breaks SSR/production build',
+          category: 'frontend',
+          severity: 'high',
+          confidence: 0.88,
+          filePath,
+          lineStart: browserIdx + 1,
+          lineEnd: browserIdx + 1,
+          description: 'Direct access to window, localStorage, or sessionStorage without "use client" or typeof window !== "undefined" throws ReferenceError during SSR/prerendering.',
+          codeSnippet: getSnippet(lines, browserIdx, 3),
+          rootCause: 'Browser DOM/storage global accessed on server-rendered execution path.',
+          evidence: `Line ${browserIdx + 1} accesses a browser-only global in ${filePath} without an SSR guard or "use client".`,
+          reproductionSteps: `Run next build or server render ${filePath}.`,
+          potentialImpact: 'Deployment build fails during static page generation or throws 500 errors at runtime.',
+          suggestedFix: 'Guard with typeof window !== "undefined" inside a useEffect or mark the interactive component with "use client".',
+          scanner: 'nextjs-build-scanner',
+          ruleId: 'bug-ssr-browser-global',
+        });
+      }
+    }
+
+    // 2. Unguarded JSON.parse() calls not wrapped in a nearby try block
+    let jsonParseMatches = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (jsonParseMatches >= 5) break;
+      const ln = lines[i];
+      const trimmed = ln.trim();
+      if (trimmed.startsWith('//') || trimmed.startsWith('*')) continue;
+      if (/\bJSON\.parse\s*\(/.test(ln)) {
+        const windowAbove = lines.slice(Math.max(0, i - 18), i + 1).join('\n');
+        if (!/\btry\s*\{/.test(windowAbove)) {
+          jsonParseMatches++;
+          findings.push({
+            title: 'Unguarded JSON.parse() may throw unhandled SyntaxError on malformed input',
+            category: 'bug',
+            severity: 'medium',
+            confidence: 0.78,
+            filePath,
+            lineStart: i + 1,
+            lineEnd: i + 1,
+            description: 'JSON.parse() is called without a surrounding try/catch block.',
+            codeSnippet: getSnippet(lines, i, 3),
+            rootCause: 'Malformed JSON from requests, storage, or third-party responses throws synchronously.',
+            evidence: `Line ${i + 1} calls JSON.parse without a visible try block in preceding scope.`,
+            reproductionSteps: `Pass malformed JSON to the input parsed at ${filePath}:${i + 1}.`,
+            potentialImpact: 'Crashes request handlers or UI rendering when corrupt/unexpected payloads arrive.',
+            suggestedFix: 'Wrap JSON.parse() in a try/catch block and handle invalid input cleanly.',
+            scanner: 'static-rule-scanner',
+            ruleId: 'bug-unguarded-json-parse',
+          });
+        }
+      }
+    }
+  }
+
   return findings;
 }
 
+export interface RepoHygieneOptions {
+  hasEnvVarUsage?: boolean;
+  envVarNames?: string[];
+}
+
 /**
- * Checks real repository file paths for missing standard documentation and hygiene files.
+ * Checks real repository file paths for missing standard documentation, license, and hygiene files.
  */
-export function scanRepoHygiene(paths: string[]): ScannedFindingDraft[] {
+export function scanRepoHygiene(
+  paths: string[],
+  options: RepoHygieneOptions = {}
+): ScannedFindingDraft[] {
   const findings: ScannedFindingDraft[] = [];
   const lower = new Set(paths.map((p) => p.toLowerCase()));
 
-  if (!lower.has('readme.md') && !lower.has('readme')) {
+  if (!lower.has('readme.md') && !lower.has('readme') && !lower.has('readme.txt')) {
     findings.push({
       title: 'Missing root README.md documentation',
       category: 'documentation',
@@ -620,7 +724,7 @@ export function scanRepoHygiene(paths: string[]): ScannedFindingDraft[] {
       evidence: `Checked ${paths.length} repository file paths; root README.md is absent.`,
       reproductionSteps: 'List files at the repository root branch.',
       potentialImpact: 'Contributors and users lack setup, architecture, and usage instructions.',
-      suggestedFix: 'Add a root README.md covering overview, installation, usage, and tests.',
+      suggestedFix: 'Generate a tailored root README.md covering overview, owner attribution, installation, environment variables, architecture, scripts, and license.',
       scanner: 'doc-hygiene-scanner',
       ruleId: 'doc-missing-readme',
     });
@@ -641,9 +745,78 @@ export function scanRepoHygiene(paths: string[]): ScannedFindingDraft[] {
       evidence: `Checked ${paths.length} repository file paths; LICENSE is absent.`,
       reproductionSteps: 'Inspect root repository files for LICENSE.',
       potentialImpact: 'External contributors cannot determine reuse and contribution terms.',
-      suggestedFix: 'Add a LICENSE file matching the intended distribution terms.',
+      suggestedFix: 'Generate a complete LICENSE file matched to the repository package metadata and attributed to the GitHub repository owner.',
       scanner: 'doc-hygiene-scanner',
       ruleId: 'doc-missing-license',
+    });
+  }
+
+  if (paths.length >= 6 && !lower.has('contributing.md') && !lower.has('.github/contributing.md')) {
+    findings.push({
+      title: 'Missing CONTRIBUTING.md contributor guide',
+      category: 'documentation',
+      severity: 'informational',
+      confidence: 0.95,
+      filePath: 'CONTRIBUTING.md',
+      lineStart: 1,
+      lineEnd: 1,
+      description: 'No CONTRIBUTING.md guide was found to document pull request workflow, coding conventions, and test commands.',
+      codeSnippet: '',
+      rootCause: 'Repository lacks documented contributor onboarding instructions.',
+      evidence: `Checked ${paths.length} repository paths; CONTRIBUTING.md is absent.`,
+      reproductionSteps: 'Inspect root and .github/ directory for CONTRIBUTING.md.',
+      potentialImpact: 'Contributors may submit PRs with mismatched styles, missing tests, or build failures.',
+      suggestedFix: 'Generate a CONTRIBUTING.md tailored to the repo scripts, lint/test setup, and owner preferences.',
+      scanner: 'doc-hygiene-scanner',
+      ruleId: 'doc-missing-contributing',
+    });
+  }
+
+  if (paths.length >= 8 && !lower.has('security.md') && !lower.has('.github/security.md')) {
+    findings.push({
+      title: 'Missing SECURITY.md vulnerability disclosure policy',
+      category: 'documentation',
+      severity: 'informational',
+      confidence: 0.95,
+      filePath: 'SECURITY.md',
+      lineStart: 1,
+      lineEnd: 1,
+      description: 'No SECURITY.md file was found telling users how to privately report security vulnerabilities to the maintainer.',
+      codeSnippet: '',
+      rootCause: 'Repository lacks a coordinated vulnerability disclosure policy.',
+      evidence: `Checked ${paths.length} repository paths; SECURITY.md is absent.`,
+      reproductionSteps: 'Inspect root and .github/ directory for SECURITY.md.',
+      potentialImpact: 'Researchers have no clear private channel to disclose security bugs.',
+      suggestedFix: 'Generate a SECURITY.md with supported versions and maintainer reporting instructions from GitHub profile.',
+      scanner: 'doc-hygiene-scanner',
+      ruleId: 'doc-missing-security',
+    });
+  }
+
+  if (
+    options.hasEnvVarUsage &&
+    !lower.has('.env.example') &&
+    !lower.has('.env.sample') &&
+    !lower.has('.env.template')
+  ) {
+    const sampleVars = (options.envVarNames || []).slice(0, 8).join(', ');
+    findings.push({
+      title: 'Missing .env.example template for environment variables',
+      category: 'config',
+      severity: 'low',
+      confidence: 0.92,
+      filePath: '.env.example',
+      lineStart: 1,
+      lineEnd: 1,
+      description: `Code references environment variables${sampleVars ? ` (${sampleVars})` : ''}, but no .env.example template exists at the repository root.`,
+      codeSnippet: '',
+      rootCause: 'Required environment variables are undocumented for local setup and production deployment.',
+      evidence: `Detected environment variable references in source code without .env.example in ${paths.length} paths.`,
+      reproductionSteps: 'Search source files for process.env / os.environ references and check root directory.',
+      potentialImpact: 'Deployments and local development fail due to missing or misnamed environment variables.',
+      suggestedFix: 'Generate a safe .env.example documenting every referenced environment variable without any real secret values.',
+      scanner: 'doc-hygiene-scanner',
+      ruleId: 'doc-missing-env-example',
     });
   }
 

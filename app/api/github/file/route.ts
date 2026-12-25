@@ -15,9 +15,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid file path.' }, { status: 400 });
   }
 
+  const allowMissing = req.nextUrl.searchParams.get('allowMissing') === '1';
+
   const token = getGitHubTokenFromRequest(req);
   const res = await fetchGitHubFileContent(parsed.owner, parsed.repo, filePath, refParam, token);
   if (!res.ok || typeof res.content !== 'string') {
+    if (allowMissing && (res.status === 404 || /not found/i.test(res.error || ''))) {
+      return NextResponse.json({
+        repoFullName: parsed.fullName,
+        path: filePath,
+        ref: refParam,
+        exists: false,
+        sha: '',
+        size: 0,
+        content: '',
+      });
+    }
     return NextResponse.json(
       { error: res.error || 'Unable to fetch file content.' },
       { status: res.status || 404 }
@@ -28,6 +41,7 @@ export async function GET(req: NextRequest) {
     repoFullName: parsed.fullName,
     path: filePath,
     ref: refParam,
+    exists: true,
     sha: res.sha || '',
     size: res.size || Buffer.byteLength(res.content, 'utf8'),
     content: res.content,

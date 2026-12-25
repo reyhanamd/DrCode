@@ -139,7 +139,7 @@ export default function FixFindingPage() {
     <WorkspaceShell
       title="Fix & Push"
       breadcrumb={finding ? finding.repoFullName : 'Workspace'}
-      requireAuth={true}
+      requireAuth={!isDemo}
       actions={
         <div className="flex items-center gap-2">
           <Link

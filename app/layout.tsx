@@ -91,7 +91,9 @@ export default function RootLayout({
       <body className="min-h-screen text-[#17153b] antialiased selection:bg-indigo-500/30">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+          }}
         />
         <AppProviders>{children}</AppProviders>
       </body>

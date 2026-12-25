@@ -69,7 +69,10 @@ export function getGitHubTokenFromRequest(req: Request): string | null {
   const cred = getCredentialSessionFromRequest(req);
   if (cred?.githubToken) return cred.githubToken;
   const sessionId = getSessionIdFromRequest(req);
-  return getSessionToken(sessionId);
+  const sessionToken = getSessionToken(sessionId);
+  if (sessionToken) return sessionToken;
+  const envToken = (process.env['GITHUB_TOKEN'] || '').trim();
+  return envToken || null;
 }
 
 export async function githubFetchJson<T>(

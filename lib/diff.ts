@@ -82,22 +82,34 @@ export function applyTargetedEdits(
   let content = originalContent;
   let appliedCount = 0;
 
-  for (const edit of edits) {
-    if (!edit.search || edit.search === edit.replace) continue;
-    const idx = content.indexOf(edit.search);
+  for (const rawEdit of edits) {
+    const rawSearch = (rawEdit as { search?: unknown }).search;
+    const rawReplace = (rawEdit as { replace?: unknown }).replace;
+    const search = Array.isArray(rawSearch)
+      ? rawSearch.filter((v): v is string => typeof v === 'string').join('\n')
+      : typeof rawSearch === 'string'
+      ? rawSearch
+      : '';
+    const replace = Array.isArray(rawReplace)
+      ? rawReplace.filter((v): v is string => typeof v === 'string').join('\n')
+      : typeof rawReplace === 'string'
+      ? rawReplace
+      : '';
+    if (!search || search === replace) continue;
+    const idx = content.indexOf(search);
     if (idx !== -1) {
       content =
         content.slice(0, idx) +
-        edit.replace +
-        content.slice(idx + edit.search.length);
+        replace +
+        content.slice(idx + search.length);
       appliedCount++;
       continue;
     }
 
     // Normalized LF fallback in case the file uses CRLF or model omitted \r
     const lfContent = content.replace(/\r\n/g, '\n');
-    const lfSearch = edit.search.replace(/\r\n/g, '\n');
-    const lfReplace = edit.replace.replace(/\r\n/g, '\n');
+    const lfSearch = search.replace(/\r\n/g, '\n');
+    const lfReplace = replace.replace(/\r\n/g, '\n');
     const lfIdx = lfContent.indexOf(lfSearch);
     if (lfIdx !== -1 && lfSearch !== lfReplace) {
       const updatedLf =

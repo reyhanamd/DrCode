@@ -1,19 +1,25 @@
 import { GoogleGenAI } from '@google/genai';
 
+// Standard-tier Gemini models for DrCode (no flash/lite models, no paid key required):
+// - gemini-4-hydrogen: strongest standard-tier coding, deep reasoning & detailed explanation model
+// - gemini-helium: fast balanced reasoning, auditing & PR writing
 export const DRCODE_CODING_MODEL = 'gemini-4-hydrogen';
+export const DRCODE_AUDIT_MODEL = 'gemini-4-hydrogen';
+export const DRCODE_EXPLAIN_MODEL = 'gemini-4-hydrogen';
 export const DRCODE_FAST_MODEL = 'gemini-helium';
-export const DRCODE_LITE_MODEL = 'gemini-3.5-flash-lite';
 
 let cachedClient: GoogleGenAI | null = null;
+let cachedApiKey = '';
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = (process.env['GEMINI_API_KEY'] || '').trim();
   if (!apiKey) return null;
-  if (!cachedClient) {
+  if (!cachedClient || cachedApiKey !== apiKey) {
     cachedClient = new GoogleGenAI({
       apiKey,
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
+    cachedApiKey = apiKey;
   }
   return cachedClient;
 }
@@ -22,10 +28,12 @@ export function isGeminiConfigured(): boolean {
   return Boolean((process.env['GEMINI_API_KEY'] || '').trim());
 }
 
+export type DrCodeAiSpeed = 'coding' | 'audit' | 'fast' | 'explain';
+
 export interface DrCodeAiRequest {
   systemInstruction: string;
   userPrompt: string;
-  speed?: 'coding' | 'fast' | 'lite';
+  speed?: DrCodeAiSpeed;
   jsonMode?: boolean;
   responseSchema?: Record<string, unknown>;
   timeoutMs?: number;
@@ -38,19 +46,23 @@ export interface DrCodeAiResponse {
 
 const modelCooldownUntil = new Map<string, number>();
 
-function getThinkingLevel(model: string, speed: 'coding' | 'fast' | 'lite'): 'minimal' | 'low' | 'medium' {
-  if (model === DRCODE_LITE_MODEL) return 'minimal';
-  if (model === DRCODE_FAST_MODEL) return speed === 'coding' ? 'low' : 'minimal';
+function getThinkingLevel(
+  model: string,
+  speed: DrCodeAiSpeed
+): 'minimal' | 'low' | 'medium' {
+  if (model === DRCODE_FAST_MODEL) {
+    return speed === 'coding' || speed === 'audit' || speed === 'explain' ? 'low' : 'minimal';
+  }
   // gemini-4-hydrogen supports 'low', 'medium', 'high', 'xhigh' (not 'minimal')
-  return 'low';
+  return speed === 'coding' || speed === 'audit' || speed === 'explain' ? 'medium' : 'low';
 }
 
-function buildModelOrder(speed: 'coding' | 'fast' | 'lite'): string[] {
+function buildModelOrder(speed: DrCodeAiSpeed): string[] {
   const now = Date.now();
   const baseOrder =
-    speed === 'coding'
-      ? [DRCODE_LITE_MODEL, DRCODE_FAST_MODEL, DRCODE_CODING_MODEL]
-      : [DRCODE_LITE_MODEL, DRCODE_FAST_MODEL, DRCODE_CODING_MODEL];
+    speed === 'coding' || speed === 'audit' || speed === 'explain'
+      ? [DRCODE_CODING_MODEL, DRCODE_FAST_MODEL]
+      : [DRCODE_FAST_MODEL, DRCODE_CODING_MODEL];
 
   const ready = baseOrder.filter((m) => (modelCooldownUntil.get(m) || 0) <= now);
   const cooled = baseOrder.filter((m) => (modelCooldownUntil.get(m) || 0) > now);
@@ -133,12 +145,12 @@ export async function runDrCodeAi(params: DrCodeAiRequest): Promise<DrCodeAiResp
 
   const speed = params.speed ?? 'fast';
   const models = buildModelOrder(speed);
-  const timeoutMs = params.timeoutMs ?? 40000;
+  const timeoutMs = params.timeoutMs ?? (speed === 'coding' || speed === 'audit' ? 50000 : 35000);
   let lastErrorMsg = '';
 
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
-    const perAttemptTimeout = i === 0 ? timeoutMs : Math.min(timeoutMs, 30000);
+    const perAttemptTimeout = i === 0 ? timeoutMs : Math.min(timeoutMs, 32000);
     try {
       const responseFormat = params.responseSchema
         ? {
@@ -183,10 +195,13 @@ export async function runDrCodeAi(params: DrCodeAiRequest): Promise<DrCodeAiResp
     } catch (err) {
       const msg = formatSdkError(err);
       lastErrorMsg = msg;
-      if (/API_KEY_INVALID|PERMISSION_DENIED|\b401\b|\b403\b/i.test(msg)) {
+
+      if (/API_KEY_INVALID|\b401\b/i.test(msg)) {
         throw new Error('AI API key was rejected. Check your server API key configuration.');
       }
-      if (/per day|daily/i.test(msg)) {
+      if (/per day|daily|requests per day/i.test(msg)) {
+        modelCooldownUntil.set(model, Date.now() + 8 * 60 * 60 * 1000);
+      } else if (/permission_denied|\b403\b|\b404\b|not found/i.test(msg)) {
         modelCooldownUntil.set(model, Date.now() + 60 * 60 * 1000);
       } else if (/429|rate limit|503|service_unavailable|high demand|timed out/i.test(msg)) {
         modelCooldownUntil.set(model, Date.now() + 180 * 1000);

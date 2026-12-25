@@ -164,7 +164,23 @@ export function isAllowedRequestOrigin(origin?: string | null, host?: string | n
     if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
       return true;
     }
-    if (host && parsed.host.toLowerCase() === host.toLowerCase()) {
+    if (host) {
+      const candidateHosts = host
+        .split(',')
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean);
+      if (candidateHosts.includes(parsed.host.toLowerCase())) {
+        return true;
+      }
+    }
+    // Allow official preview subdomains for drcode03 on Vercel and AI Studio Cloud Run
+    const hostname = parsed.hostname.toLowerCase();
+    if (
+      parsed.protocol === 'https:' &&
+      ((hostname.startsWith('drcode03-') && hostname.endsWith('.vercel.app')) ||
+        (hostname.startsWith('ais-dev-') && hostname.endsWith('.run.app')) ||
+        (hostname.startsWith('ais-pre-') && hostname.endsWith('.run.app')))
+    ) {
       return true;
     }
     return false;
