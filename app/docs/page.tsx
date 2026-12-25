@@ -86,22 +86,75 @@ export default function DocsPage() {
           </p>
         </section>
 
-        <section className="pb-12 border-b border-[#d5dbf2]">
-          <h2 className="text-[22px] font-bold tracking-tight text-[#17153b] mb-2">
-            DrCode Workspace Preview
-          </h2>
-          <p className="text-[14.5px] text-[#565878] mb-5">
-            Find the problems. Fix with intelligence. Contribute with confidence.
-          </p>
+        <section className="pb-12 border-b border-[#d5dbf2] space-y-6">
+          <div>
+            <h2 className="text-[22px] font-bold tracking-tight text-[#17153b] mb-2">
+              DrCode Workspace Preview &amp; Page Walkthrough
+            </h2>
+            <p className="text-[14.5px] text-[#565878]">
+              Find the problems. Fix with intelligence. Contribute with confidence.
+            </p>
+          </div>
           <div className="rounded-2xl overflow-hidden border border-[#d5dbf2] shadow-lg shadow-indigo-950/5 bg-[#f5f6ff]">
             <Image
               src="/assets/drcode/screenshot.png"
-              alt="DrCode dashboard screenshot showing repository audit and Pull Request workflow"
+              alt="DrCode 100/100 repository verification and Pull Request workflow"
               width={1440}
               height={900}
               className="w-full h-auto block"
               referrerPolicy="no-referrer"
             />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {[
+              {
+                src: '/assets/drcode/screenshots/01-overview-home.png',
+                title: '1. Overview & Workspace Sign-In (/)',
+                alt: 'DrCode Overview and Google Sign-In workspace gate',
+              },
+              {
+                src: '/assets/drcode/screenshots/02-repositories-trending.png',
+                title: '2. Trending Repository Discovery (/repositories)',
+                alt: 'DrCode Trending open-source repositories discovery feed',
+              },
+              {
+                src: '/assets/drcode/screenshots/03-repositories-contribute.png',
+                title: '3. Open-Source Contribute Queue (?tab=contribute)',
+                alt: 'DrCode Contribute repository discovery feed',
+              },
+              {
+                src: '/assets/drcode/screenshots/04-fix-diff-view.png',
+                title: '4. Code Editor & Live Diff (/fix/[findingId])',
+                alt: 'DrCode unified diff and guided repair editor',
+              },
+              {
+                src: '/assets/drcode/screenshots/05-fix-verified-100.png',
+                title: '5. 100/100 Confidence & 6-Gate Safety Check',
+                alt: 'DrCode 100 out of 100 build and maintainer verification breakdown',
+              },
+              {
+                src: '/assets/drcode/screenshots/06-pr-sent-locked.png',
+                title: '6. PR Published & Duplicate PR Lock',
+                alt: 'DrCode Pull Request shipped confirmation and emerald duplicate lock button',
+              },
+            ].map((shot) => (
+              <figure
+                key={shot.src}
+                className="rounded-xl overflow-hidden border border-[#d5dbf2] bg-white/80 shadow-sm"
+              >
+                <Image
+                  src={shot.src}
+                  alt={shot.alt}
+                  width={1440}
+                  height={900}
+                  className="w-full h-auto block"
+                  referrerPolicy="no-referrer"
+                />
+                <figcaption className="px-3.5 py-2.5 text-[12.5px] font-semibold text-[#17153b] border-t border-[#eceefa]">
+                  {shot.title}
+                </figcaption>
+              </figure>
+            ))}
           </div>
         </section>
 
