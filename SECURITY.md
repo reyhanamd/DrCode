@@ -16,7 +16,7 @@ Security updates and patches are actively applied to the current main branch of 
 If you discover a security vulnerability in **DrCode**, **please do not disclose it publicly** in GitHub issues or pull requests until maintainers have had a chance to investigate and patch it.
 
 Please report security issues privately via email to:
-- **Maintainer:** Rehan — **[lnx.rehan97@gmail.com](mailto:lnx.rehan97@gmail.com)**
+- **Maintainer:** **reyhanamd** — **[lnx.rehan97@gmail.com](mailto:lnx.rehan97@gmail.com)**
 - **Subject Prefix:** `[SECURITY] DrCode: <short summary>`
 
 Please include:

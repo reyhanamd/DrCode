@@ -100,4 +100,4 @@ Great areas for new contributors:
 - Richer unit tests in `lib/core.test.ts`
 - Accessibility and keyboard-navigation refinements across `components/`
 
-Questions or proposals? Open a GitHub issue using our templates or reach out to **Rehan** at [lnx.rehan97@gmail.com](mailto:lnx.rehan97@gmail.com).
+Questions or proposals? Open a GitHub issue using our templates or reach out to **reyhanamd** at [lnx.rehan97@gmail.com](mailto:lnx.rehan97@gmail.com).

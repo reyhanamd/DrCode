@@ -4,7 +4,7 @@
 
 - **Live Web App:** [https://drcode03.vercel.app](https://drcode03.vercel.app)
 - **License:** [MIT License](LICENSE)
-- **Maintainer:** Rehan ([lnx.rehan97@gmail.com](mailto:lnx.rehan97@gmail.com))
+- **Maintainer:** **reyhanamd** ([lnx.rehan97@gmail.com](mailto:lnx.rehan97@gmail.com))
 
 ---
 
@@ -264,4 +264,4 @@ Contributions of all kinds—bug fixes, static scanner improvements, TypeScript/
 
 Licensed under the [**MIT License**](LICENSE).
 
-Copyright (c) 2026 **DrCode** — Maintained by **Rehan** ([lnx.rehan97@gmail.com](mailto:lnx.rehan97@gmail.com)).
+Copyright (c) 2026 **reyhanamd** ([lnx.rehan97@gmail.com](mailto:lnx.rehan97@gmail.com)) — Author & Maintainer of **DrCode**.
